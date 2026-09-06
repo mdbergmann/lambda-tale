@@ -117,7 +117,7 @@ src/time.lisp           the game clock: day/night, darkness, timed effects
 src/items.lisp          item types, packs, equipment, the pack page, the use menu
 src/combat.lisp         monster types, round-based combat, wandering monsters
 src/specials.lisp       cell-special interpreter (the story op vocabulary)
-src/locations.lisp      locations: shop, tavern, temple, energy fount, guild
+src/locations.lisp      locations: shop, tavern, temple, energy fount, bank, guild
 src/spells.lisp         spell types, spell points, casting + the cast menu
 src/songs.lisp          bard songs, tunes, the sing menu
 src/save.lisp           save games (readable Lisp data, never evaluated)

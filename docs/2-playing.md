@@ -132,6 +132,7 @@ scrolls it when it cannot, opening centered on the party.
 | tavern | `1`–`7` buy that hero a drink, `d` down the trapdoor where the tavern has one, `Esc` leave |
 | temple | a digit picks who is healed, then a digit picks whose purse pays |
 | energy fount | the same two questions, for spell points |
+| bank | a digit brings that hero to the counter, `d` / `w` ask a sum to deposit or withdraw (digits type it, `Return` confirms), `p` pools the party's gold onto them, `Esc` steps back a page and finally leaves |
 | guild | `c` create a character (`k` keeps the roll, `r` rolls again), `a` add a member, `r` remove a member, `d` delete a character behind a yes/no, `s` save, `l` load, `Esc` leave |
 | any other | `Esc` leaves |
 | save / load picker | `1`–`9` pick a slot, `n` type a new name, `Esc` cancel |
@@ -296,6 +297,12 @@ sold or thrown away, and reads on the pack page's own quest page.
   that buys nothing is told *Not enough Gold*.
 - **Energy founts** refill a living caster's spell points at so many
   gold apiece.
+- **Banks** keep a hero's gold on deposit and pay interest on it by
+  the day — so many in the hundred for every whole day the deposit
+  has sat there, compounded, rounded down.  The account is the hero's:
+  any bank shows it, and the one walked into pays what is owed on the
+  doorstep, for the heroes waiting at the guild as much as for the
+  party.  The deposit reads on the character sheet under the purse.
 - **The guild** is where characters are made and parties formed.
   Heroes not marching wait in the roster, which is saved with the
   game.  Creating a character walks race, class, portrait where the

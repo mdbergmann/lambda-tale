@@ -18,7 +18,10 @@
 
 (in-package :tale)
 
-(defconstant +save-version+ 9)
+(defconstant +save-version+ 10)
+;; v10: a hero's bank account (:bank, the gold on deposit, and
+;; :bank-time, the clock minute it was last settled to — see
+;; BANK-ACCRUE).  A pre-v10 hero has nothing on deposit.
 ;; v9: the guild roster (:roster, hero plists like :party — heroes
 ;; waiting at the guild) and the location the party stood inside when
 ;; the game was saved (:in-location, with :location-entry its entry
@@ -79,7 +82,10 @@
         ;; the arts left behind, frozen at the level they were left —
         ;; without these a reloaded class-changer forgets every spell
         ;; the old art had opened (see HERO-CLASS-LEVEL)
-        :class-levels (hero-class-levels h)))
+        :class-levels (hero-class-levels h)
+        ;; the bank account: the deposit and the minute it was last
+        ;; settled to, so interest owed survives a save (BANK-ACCRUE)
+        :bank (hero-bank h) :bank-time (hero-bank-time h)))
 
 (defun %effects->list (game)
   (mapcar (lambda (e)

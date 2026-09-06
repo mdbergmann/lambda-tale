@@ -240,8 +240,9 @@ location's facade in the view column.
 | `:tavern` | `:price N`, `:down FILE` | a drink at N gold refills a singer's tunes; `:down` is a trapdoor, a `travel` to FILE |
 | `:temple` | `:price N` (default 2), `:raise M` (default 50), `:raise-per-hp R` (default 0), `:cures ((AILMENT PRICE) ...)` | heals at N per missing hit point, raises the fallen for M plus R per point of full health, lifts the listed conditions at the listed prices |
 | `:energy` | `:price N` (default 3) | refills a living caster's spell points at N gold apiece; singers refill at the tavern |
+| `:bank` | `:interest N` (default 0) | keeps a hero's gold on deposit and pays N in the hundred for every whole day it sits there, compounded day by day and rounded down; the account is the hero's, so every bank in the world shows the same deposit, and the one the party walks into pays the interest owed |
 | `:guild` | `:gold DICE` | characters and parties; a fresh hero signs on with DICE gold (default 0) |
-| `:house`, any other | none | a plain interior: the title over *There is nothing to do here* and an EXIT row.  `:house` is scenery and carries no marker on the automap; a place that should show on the map gets a kind of its own. |
+| `:house`, any other | `:text TEXT` | a plain interior: the title over TEXT — or *There is nothing to do here* without one — and an EXIT row.  `:house` is scenery and carries no marker on the automap; a place that should show on the map (a stable, a watch house) gets a kind of its own. |
 
 Keys every kind takes:
 

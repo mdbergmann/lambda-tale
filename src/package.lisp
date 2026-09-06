@@ -214,6 +214,12 @@
    #:energy-price #:energy-cost #:energy-work-p #:energy-restore
    #:make-energy-view #:energy-view-hero #:energy-view-note
    #:energy-lines #:energy-act
+   ;; the bank (gold on deposit, interest by the day)
+   #:hero-bank #:hero-bank-time
+   #:bank-interest #:bank-accrue #:bank-deposit #:bank-withdraw
+   #:make-bank-view #:bank-view-hero #:bank-view-mode
+   #:bank-view-amount #:bank-view-note
+   #:bank-lines #:bank-act
    ;; combat
    #:define-monster #:find-monster-type #:monster-type-name
    #:monster-type-level #:monster-type-ac #:monster-type-xp

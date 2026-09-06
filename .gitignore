@@ -2,6 +2,7 @@ tale.sav
 saves/
 tests/tmp-saves/
 tests/tmp-*.map
+tests/tmp-*.sav
 *.mapc
 *.uaem
 tests/tmp-*.8svx

@@ -137,6 +137,30 @@ puts TEXT alone under the banner (`notice-lines`), holds it
 `*notice-linger*` seconds — the Amiga front-end; the host speaks it
 through the log — and then the menu returns exactly as it was.
 
+## The bank account is the hero's
+
+(Behaviour: [Worlds](../docs/3-worlds.md), "Locations".)
+
+A `:bank` location keeps no ledger of its own: the deposit and the
+minute it was last settled to ride on the hero (`bank`, `bank-time`
+in `src/party.lisp`, saved with the rest of the sheet).  A ledger
+per location would mean a deposit made in one town is unreachable
+from the next, and a world with three towns would want three walks
+home; per hero, any bank shows the same balance, which is the
+convenience a bank is for.  The price of that is that the *visited*
+bank's rate pays the interest owed — a campaign that wants its towns
+to differ prices the vault it wants used.
+
+Interest is settled on the doorstep (`bank-accrue` from
+`enter-location`), for the party and the roster alike, rather than
+by the clock as it runs: the clock ticks on every step and every idle
+heartbeat, and an accrual there would be a per-minute ledger walk for
+a number nobody is looking at.  Whole days only, compounded a day at a
+time and rounded down, so the sum a player reads is the sum the rule
+gives and a deposit too small to earn a coin a day earns nothing —
+the remainder minutes carry forward, so leaving an hour before
+midnight costs no day.
+
 ## The figure core is fixed
 
 (Behaviour: [Art and sound](../docs/5-art-and-sound.md), "Figures".)

@@ -9,10 +9,13 @@
 ;;; :SHOP (ARG... is :stock (ITEM-NAME...); stock is unlimited, Bard's
 ;;; Tale style), :TAVERN (drinks, and maybe a trapdoor), :TEMPLE
 ;;; (healing and raising the fallen, for gold), :ENERGY (spell
-;;; points at so many gold apiece) and :GUILD (the Adventurers'
-;;; Guild: characters made, parties formed — see the guild section
-;;; below).  Unknown kinds still enter/leave cleanly — campaigns
-;;; script them via the :ENTER-LOCATION event.
+;;; points at so many gold apiece), :BANK (gold on deposit, earning
+;;; interest by the day — see the bank section below) and :GUILD (the
+;;; Adventurers' Guild: characters made, parties formed — see the
+;;; guild section below).  Unknown kinds still enter/leave cleanly —
+;;; their page is the title over a notice (:TEXT, or the plain
+;;; "nothing to do here") and an EXIT — and campaigns script them via
+;;; the :ENTER-LOCATION event.
 ;;;
 ;;; Any kind may keep hours: :CLOSED names the day-band — :NIGHT, or a
 ;;; list like (:EVENING :NIGHT), see TIME-OF-DAY — during which the
@@ -212,6 +215,14 @@ fires and NIL comes back."
       (let ((plaque (location-arg loc :plaque)))
         (unless (or (null plaque) (stringp plaque))
           (error "location ~S: :plaque ~S must be a string" title plaque)))
+      (let ((text (location-arg loc :text)))
+        (unless (or (null text) (stringp text))
+          (error "location ~S: :text ~S must be a string" title text)))
+      (when (eq kind :bank)
+        (let ((rate (location-arg loc :interest)))
+          (unless (or (null rate) (and (integerp rate) (>= rate 0)))
+            (error "location ~S: :interest ~S must be a whole number of ~
+                    gold in the hundred a day" title rate))))
       (dolist (band (%closed-bands loc))
         (unless (assoc band *time-band-starts*)
           (error "location ~S: unknown day-band ~S in :closed"
@@ -223,6 +234,13 @@ fires and NIL comes back."
             (%step-out game (dir-opposite entry) entry nil)))
         (emit game :location-closed loc)
         (return-from enter-location nil))
+      ;; the bank's ledger is brought up to the day on the doorstep,
+      ;; for everyone with an account — the party at the counter and
+      ;; the heroes waiting at the guild alike, since interest is
+      ;; owed by the calendar and not by who walked in
+      (when (eq kind :bank)
+        (dolist (h (append (game-party game) (game-roster game)))
+          (bank-accrue game loc h)))
       (setf (game-location game) loc)
       ;; no log line — the location's own page names it; routine
       ;; comings and goings would only silt up the log
@@ -1047,6 +1065,224 @@ leaves.  Returns :LEFT when the party leaves the location, else NIL."
           (t nil))))
 
 ;;; ---------------------------------------------------------------------
+;;; The bank: gold on deposit, and interest on it.  A :BANK location
+;;; keeps an account for every hero — (location TITLE :bank :interest N)
+;;; pays N gold in the hundred for every whole day the deposit has
+;;; sat there, compounded day by day (:INTEREST 0, the default, is a
+;;; strongroom that merely keeps the gold).  The account is the
+;;; hero's, not the house's: the deposit rides on the HERO (see the
+;;; BANK slot), so any bank in the world shows the same balance and
+;;; the vault of the town the party is in pays the interest owed when
+;;; they walk in (BANK-ACCRUE runs on entering, for the party and the
+;;; roster alike).  Gold in the vault is safe from nothing but the
+;;; player's own spending — the engine takes no purse from a fallen
+;;; hero either way — so what the bank sells is the interest, and a
+;;; campaign prices it.
+;;;
+;;; The menu asks who comes to the counter (a bare prompt, the fount's
+;;; shape — the roster pane lists the party), shows that hero's purse
+;;; and deposit with Deposit / Withdraw / Pool gold, and takes the sum
+;;; the trade page's way: digits build it, Backspace deletes, Return
+;;; moves the gold, Esc steps back a page.
+
+(defun bank-interest (location)
+  "LOCATION's rate: gold in the hundred paid on a deposit for every
+whole day it has sat in the vault (:INTEREST, default 0 — a vault
+that only keeps the gold)."
+  (or (location-arg location :interest) 0))
+
+(defun bank-accrue (game location hero)
+  "Settle HERO's account at LOCATION's rate: for every whole day of
+the clock since the account was last settled to (the BANK-TIME slot),
+the deposit grows by BANK-INTEREST in the hundred of what it then
+holds, rounded down — so a deposit too small to earn a whole coin a
+day earns nothing, and a fat one compounds.  The settled-to minute
+moves forward by the whole days credited and keeps the remainder, so
+a partial day is never lost between visits.  Says what was earned
+when anything was, and returns it (0 for an empty account, a rate of
+0, or under a day gone by)."
+  (let ((days (floor (- (game-time game) (hero-bank-time hero))
+                     +minutes-per-day+))
+        (rate (bank-interest location))
+        (earned 0))
+    (when (plusp days)
+      (when (and (plusp rate) (plusp (hero-bank hero)))
+        (dotimes (d days)
+          (declare (ignorable d))
+          (incf earned (floor (* (+ (hero-bank hero) earned) rate) 100)))
+        (incf (hero-bank hero) earned))
+      (incf (hero-bank-time hero) (* days +minutes-per-day+))
+      (when (plusp earned)
+        (say game "~A's deposit has earned ~D gold." (hero-name hero)
+             earned)))
+    earned))
+
+(defun bank-deposit (game hero amount)
+  "HERO puts AMOUNT gold from their purse into the vault.  Returns T
+and emits :COIN and :DEPOSIT; returns NIL, quietly, when AMOUNT is
+not positive or exceeds the purse (the bank menu shows the notice,
+see BANK-LINES).  A first deposit opens the account at the clock, so
+its first day of interest starts now and not at the campaign's dawn."
+  (cond ((not (plusp amount)) nil)
+        ((< (hero-gold hero) amount) nil)
+        (t
+         (when (zerop (hero-bank hero))
+           (setf (hero-bank-time hero) (game-time game)))
+         (decf (hero-gold hero) amount)
+         (incf (hero-bank hero) amount)
+         (say game "~A deposits ~D gold; ~D gp in the vault."
+              (hero-name hero) amount (hero-bank hero))
+         (emit game :coin amount)
+         (emit game :deposit hero amount)
+         t)))
+
+(defun bank-withdraw (game hero amount)
+  "HERO takes AMOUNT gold out of the vault into their purse.  Returns T
+and emits :COIN and :WITHDRAW; returns NIL, quietly, when AMOUNT is
+not positive or exceeds the deposit (the bank menu shows the notice)."
+  (cond ((not (plusp amount)) nil)
+        ((< (hero-bank hero) amount) nil)
+        (t
+         (decf (hero-bank hero) amount)
+         (incf (hero-gold hero) amount)
+         (say game "~A withdraws ~D gold; ~D gp left in the vault."
+              (hero-name hero) amount (hero-bank hero))
+         (emit game :coin amount)
+         (emit game :withdraw hero amount)
+         t)))
+
+(defstruct (bank-view (:constructor %make-bank-view))
+  hero                ; the hero at the counter, or NIL while the menu
+                      ; asks who comes
+  mode                ; :deposit or :withdraw while the sum is typed,
+                      ; else NIL — the account page
+  (amount "")         ; the sum being typed, a digit string
+  note)               ; a notice for the menu's last line ("Not enough
+                      ; Gold"), or NIL; cleared by the next key
+
+(defun make-bank-view ()
+  (%make-bank-view))
+
+(defun bank-lines (game view)
+  "The bank menu as menu lines, three pages riding VIEW (a
+BANK-VIEW).  First the rate and a bare prompt naming the digit range
+\(the fount's shape — the roster pane lists the party and their
+purses).  With a hero at the counter: their purse and deposit over
+Deposit, Withdraw and Pool gold.  With a sum being typed: the question
+and the digits so far, and the keys the entry takes (typing is not the
+common navigation the help screen covers — the trade page's rule).
+The view's NOTE is the last line."
+  (let* ((loc (game-location game))
+         (hero (and view (bank-view-hero view)))
+         (mode (and view (bank-view-mode view)))
+         (note (and view (bank-view-note view)))
+         (rate (bank-interest loc)))
+    (append
+     (list (location-banner loc) ""
+           (if (plusp rate)
+               (format nil "Deposits earn ~D in the hundred a day." rate)
+               "The vault keeps gold and pays no interest.")
+           "")
+     (cond
+       ((null hero)
+        (let ((n (length (game-party game))))
+          (list (format nil "Who comes to the counter?  (1~@[-~D~])"
+                        (when (> n 1) n)))))
+       (mode
+        (list (format nil "~:[Withdraw~;Deposit~] how much?  ~A_"
+                      (eq mode :deposit) (bank-view-amount view))
+              ""
+              "Type the sum; Return confirms"))
+       (t
+        (list (format nil "~A holds ~D gp; ~D gp on deposit."
+                      (hero-name hero) (hero-gold hero) (hero-bank hero))
+              ""
+              (menu-option #\d "Deposit")
+              (menu-option #\w "Withdraw")
+              (menu-option #\p "Pool gold"))))
+     (when note (list "" note)))))
+
+(defun bank-act (game view char)
+  "Apply key CHAR to the bank menu (VIEW is its BANK-VIEW).  On the
+pick page a digit brings that hero to the counter — the fallen do no
+business and are turned away aloud — and Esc leaves.  On the account
+page d and w open the deposit and withdrawal sums, p pools the party's
+gold onto the hero (see POOL-GOLD), Esc steps back to the pick page.
+On the sum page digits build the sum, Backspace deletes, Return moves
+the gold (a sum the purse or the vault cannot cover leaves the Not
+enough Gold notice and the sum starts over; an empty sum just steps
+back) and Esc steps back to the account page.  Returns :LEFT when the
+party leaves the location, else NIL."
+  (let ((digit (and (characterp char) (digit-char-p char)))
+        (hero (and view (bank-view-hero view)))
+        (mode (and view (bank-view-mode view))))
+    (when view (setf (bank-view-note view) nil))
+    (cond
+      ((null hero)
+       (cond ((and view digit (<= 1 digit (length (game-party game))))
+              (let ((h (nth (1- digit) (game-party game))))
+                (if (hero-alive-p h)
+                    (setf (bank-view-hero view) h)
+                    (say game "~A is in no state to do business."
+                         (hero-name h))))
+              nil)
+             ((member char '(#\Escape #\l #\L #\q #\Q))
+              (leave-location game)
+              :left)
+             (t nil)))
+      (mode
+       (cond ((or (eql char #\Return) (eql char #\Newline)
+                  (eql char (code-char 13)))
+              (let ((amount (if (plusp (length (bank-view-amount view)))
+                                (parse-integer (bank-view-amount view))
+                                0)))
+                (cond ((zerop amount)
+                       ;; nothing (or only zeros) typed — back to the
+                       ;; account page, nothing moved
+                       (setf (bank-view-mode view) nil
+                             (bank-view-amount view) ""))
+                      ((if (eq mode :deposit)
+                           (bank-deposit game hero amount)
+                           (bank-withdraw game hero amount))
+                       (setf (bank-view-mode view) nil
+                             (bank-view-amount view) ""))
+                      (t
+                       ;; the purse or the vault fell short: the
+                       ;; notice, and the sum starts over
+                       (setf (bank-view-note view)
+                             (if (eq mode :deposit)
+                                 "Not enough Gold"
+                                 "Not that much on deposit")
+                             (bank-view-amount view) ""))))
+              nil)
+             ((eql char #\Escape)
+              (setf (bank-view-mode view) nil
+                    (bank-view-amount view) "")
+              nil)
+             ((or (eql char #\Backspace) (eql char (code-char 8)))
+              (when (plusp (length (bank-view-amount view)))
+                (setf (bank-view-amount view)
+                      (subseq (bank-view-amount view) 0
+                              (1- (length (bank-view-amount view))))))
+              nil)
+             ((and digit
+                   (< (length (bank-view-amount view)) +trade-amount-limit+))
+              (setf (bank-view-amount view)
+                    (concatenate 'string (bank-view-amount view)
+                                 (string char)))
+              nil)
+             (t nil)))
+      (t
+       (case char
+         ((#\d #\D) (setf (bank-view-mode view) :deposit
+                          (bank-view-amount view) ""))
+         ((#\w #\W) (setf (bank-view-mode view) :withdraw
+                          (bank-view-amount view) ""))
+         ((#\p #\P) (pool-gold game hero))
+         ((#\Escape) (setf (bank-view-hero view) nil)))
+       nil))))
+
+;;; ---------------------------------------------------------------------
 ;;; The guild: the Adventurers' Guild of Bard's Tale tradition.  A
 ;;; :GUILD location is where characters are made and parties formed —
 ;;; and where a fresh game begins, when the campaign puts it on the
@@ -1453,41 +1689,45 @@ page of its own for a beat (see NOTICE-LINES)."
 (defun make-location-view (game)
   "A fresh view for the current location's menu, of the kind that
 menu needs: the shop model for :SHOP, the temple's for :TEMPLE, the
-fount's for :ENERGY, the guild's for :GUILD, NIL for kinds whose
-menus keep no state (and with no location at all).  The front-ends
-call this on :ENTER-LOCATION and hand the view to LOCATION-LINES and
-LOCATION-ACT."
+fount's for :ENERGY, the bank's for :BANK, the guild's for :GUILD,
+NIL for kinds whose menus keep no state (and with no location at
+all).  The front-ends call this on :ENTER-LOCATION and hand the view
+to LOCATION-LINES and LOCATION-ACT."
   (let ((loc (game-location game)))
     (when loc
       (case (location-kind loc)
         (:shop (make-shop-view))
         (:temple (make-temple-view))
         (:energy (make-energy-view))
+        (:bank (make-bank-view))
         (:guild (make-guild-view))
         (t nil)))))
 
 (defun location-lines (game view)
   "Menu lines for the current location: the shop model for :SHOP, the
 tavern menu for :TAVERN, the temple for :TEMPLE, the energy fount for
-:ENERGY, and for kinds the engine has no mechanics for (a :HOUSE and
-friends) the Bard's Tale interior notice — the title over a lone
-clickable EXIT."
+:ENERGY, the bank for :BANK, and for kinds the engine has no mechanics
+for (a :HOUSE and friends) the Bard's Tale interior notice — the title
+over the location's :TEXT, or *There is nothing to do here* without
+one, and a lone clickable EXIT."
   (let ((loc (game-location game)))
     (case (location-kind loc)
       (:shop (shop-lines game view))
       (:tavern (tavern-lines game))
       (:temple (temple-lines game view))
       (:energy (energy-lines game view))
+      (:bank (bank-lines game view))
       (:guild (guild-lines game view))
       (t (list (location-banner loc) ""
-               "There is nothing to do here."
+               (or (location-arg loc :text)
+                   "There is nothing to do here.")
                "" (menu-option #\Escape "EXIT"))))))
 
 (defun location-act (game view char)
   "Apply key CHAR inside the current location (see SHOP-ACT,
-TAVERN-ACT, TEMPLE-ACT, ENERGY-ACT and GUILD-ACT).  Returns what the
-kind's own ACT returns: NIL, :LEFT when the party leaves the location
-— or an instruction the front-end executes: the guild's
+TAVERN-ACT, TEMPLE-ACT, ENERGY-ACT, BANK-ACT and GUILD-ACT).  Returns
+what the kind's own ACT returns: NIL, :LEFT when the party leaves the
+location — or an instruction the front-end executes: the guild's
 \(:SAVES :SAVE) / (:SAVES :LOAD) ask for the save/load picker, and
 \(:NOTICE TEXT) asks for TEXT alone on a page for *NOTICE-LINGER*
 seconds before the location's own page returns."
@@ -1497,6 +1737,7 @@ seconds before the location's own page returns."
       (:tavern (tavern-act game char))
       (:temple (temple-act game view char))
       (:energy (energy-act game view char))
+      (:bank (bank-act game view char))
       (:guild (guild-act game view char))
       (t (when (member char '(#\Escape #\e #\E #\l #\L #\q #\Q))
            (leave-location game)

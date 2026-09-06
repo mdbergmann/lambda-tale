@@ -2713,15 +2713,18 @@ combat round owns the keys."
                         (%roster-picking-p ()
                           ;; a location is asking who — the shop's who
                           ;; is shopping, the fount's who wants
-                          ;; refreshing, both bare prompts with no rows
-                          ;; of their own: digits mean the roster, so
-                          ;; its rows may click
+                          ;; refreshing, the bank's who comes to the
+                          ;; counter, all bare prompts with no rows of
+                          ;; their own: digits mean the roster, so its
+                          ;; rows may click
                           (let ((loc (game-location game)))
                             (and loc locv
                                  (case (location-kind loc)
                                    (:shop (null (shop-view-hero locv)))
                                    (:energy
-                                    (null (energy-view-hero locv)))))))
+                                    (null (energy-view-hero locv)))
+                                   (:bank
+                                    (null (bank-view-hero locv)))))))
                         (idle-clock ()
                           ;; one heartbeat of the living-world clock: drip
                           ;; game time forward while the party stands idle

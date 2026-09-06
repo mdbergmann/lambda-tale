@@ -36,11 +36,16 @@
   (equipped '())      ; equipped subset: one :weapon, :armor, :shield each
   (tunes 0)           ; song charges (singers; refilled at a tavern)
   (ailments '())      ; conditions carried until cured (see *AILMENTS*)
-  (class-levels '()))  ; (class . level) for every class LEFT behind —
+  (class-levels '())  ; (class . level) for every class LEFT behind —
                       ; the rating CHANGE-CLASS froze on the way out, and
                       ; what a departed class's spells still answer to
                       ; (HERO-CLASS-LEVEL).  The current class is never
                       ; in here: its rating is HERO-LEVEL itself.
+  (bank 0)            ; gold on deposit at a :BANK location, earning
+                      ; interest by the day (see BANK-ACCRUE) — the
+                      ; hero's, wherever the vault stands
+  (bank-time 0))      ; the clock minute the account was last settled
+                      ; to: whole days since it are interest owed
 
 (defvar *hero-classes* (make-hash-table :test 'eq))
 
@@ -548,6 +553,10 @@ same source."
          (format nil "CON ~D LCK ~D" (hero-con hero) (hero-lck hero))
          (format nil "Gold ~D gp~@[ ~A~]" (hero-gold hero)
                  (unless (hero-alive-p hero) "(down)")))
+   ;; gold on deposit at a bank rides under the purse — only while
+   ;; there is any, so a hero who never banked keeps the shorter sheet
+   (when (plusp (hero-bank hero))
+     (list (format nil "Bank ~D gp" (hero-bank hero))))
    ;; the conditions, one per line: four of them at once would run past
    ;; the sheet's 20 cells on one line, and each word is short alone
    (mapcar (lambda (a) (string-capitalize (ailment-title a)))

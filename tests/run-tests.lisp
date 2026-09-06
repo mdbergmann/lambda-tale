@@ -6434,6 +6434,216 @@ height" d)
   (check "location-act routes the fount" :left
          (location-act g nil #\Escape)))
 
+;; The bank: gold on deposit, interest by the day.  Three pages — who
+;; comes to the counter (the fount's bare prompt), the account with
+;; Deposit / Withdraw / Pool gold, and the sum typed the trade page's
+;; way.  The account rides on the hero and is settled on the doorstep.
+;; The keep is a real map file, so the save at the end can reload it.
+(let* ((m (load-map-file "tests/world/keep.map"))
+       (a (%combat-hero))                  ; "Alva"
+       (b (%combat-hero "Bram"))
+       (g (new-game m :party (list a b)))
+       (msgs (watch-messages g))
+       (deposits '())
+       (v nil))
+  (on-event g :deposit (lambda (game hero amount)
+                         (declare (ignore game))
+                         (push (list :in (hero-name hero) amount) deposits)))
+  (on-event g :withdraw (lambda (game hero amount)
+                          (declare (ignore game))
+                          (push (list :out (hero-name hero) amount) deposits)))
+  (setf (hero-gold a) 500
+        (hero-gold b) 40)
+  (enter-location g '("The Test Vault" :bank :interest 2))
+  (setf v (make-location-view g))
+  (check-true "the bank's view is a bank-view" (bank-view-p v))
+  (check "the rate is the location's" 2 (bank-interest (game-location g)))
+  (check "a fresh hero has nothing on deposit" '(0 0)
+         (list (hero-bank a) (hero-bank-time a)))
+  (check "location-lines serves the bank menu"
+         (menu-texts (bank-lines g v)) (menu-texts (location-lines g v)))
+  (check-true "the menu quotes the rate"
+              (find-if (lambda (s) (search "Deposits earn 2 in the hundred a day." s))
+                       (menu-texts (bank-lines g v))))
+  (check-true "the pick page asks who comes to the counter"
+              (find-if (lambda (s) (search "Who comes to the counter?  (1-2)" s))
+                       (menu-texts (bank-lines g v))))
+  (check "and lists no party rows of its own" nil
+         (find-if (lambda (s) (search "Alva" s)) (menu-texts (bank-lines g v))))
+  ;; the account page
+  (check "a digit brings Alva to the counter" nil (bank-act g v #\1))
+  (check "Alva is at the counter" a (bank-view-hero v))
+  (check-true "the account page shows purse and deposit"
+              (find-if (lambda (s) (search "Alva holds 500 gp; 0 gp on deposit." s))
+                       (menu-texts (bank-lines g v))))
+  (check "with Deposit, Withdraw and Pool gold to pick"
+         '(("Deposit" . #\d) ("Withdraw" . #\w) ("Pool gold" . #\p))
+         (remove-if-not #'consp (bank-lines g v)))
+  ;; the sum page: digits build it, Backspace deletes, Return moves it
+  (check "d opens the deposit sum" nil (bank-act g v #\d))
+  (check "the deposit sum is being typed" :deposit (bank-view-mode v))
+  (dolist (c '(#\3 #\0 #\5)) (bank-act g v c))
+  (check-true "the sum echoes as it is typed"
+              (find-if (lambda (s) (search "Deposit how much?  305_" s))
+                       (menu-texts (bank-lines g v))))
+  (check-true "and the page names its keys"
+              (find-if (lambda (s) (search "Type the sum; Return confirms" s))
+                       (menu-texts (bank-lines g v))))
+  (bank-act g v #\Backspace)
+  (bank-act g v #\0)
+  (check "Backspace and a digit again" "300" (bank-view-amount v))
+  (check "Return deposits it" nil (bank-act g v #\Return))
+  (check "300 gold moved from the purse into the vault" '(200 300)
+         (list (hero-gold a) (hero-bank a)))
+  (check "the account opened at the clock" (game-time g) (hero-bank-time a))
+  (check "and the menu is back on the account page" '(nil "")
+         (list (bank-view-mode v) (bank-view-amount v)))
+  (check-true "the deposit is announced"
+              (find-if (lambda (s) (search "Alva deposits 300 gold; 300 gp in the vault." s))
+                       (funcall msgs)))
+  (check "and its event fired" '((:in "Alva" 300)) deposits)
+  ;; a sum the purse cannot cover: the notice, and the sum starts over
+  (bank-act g v #\d)
+  (dolist (c '(#\9 #\9 #\9)) (bank-act g v c))
+  (check "a deposit over the purse is refused" nil (bank-act g v #\Return))
+  (check "with the Not enough Gold notice" "Not enough Gold" (bank-view-note v))
+  (check-true "the notice reaches the menu"
+              (find-if (lambda (s) (search "Not enough Gold" s))
+                       (menu-texts (bank-lines g v))))
+  (check "the sum starts over on the same page" '(:deposit "")
+         (list (bank-view-mode v) (bank-view-amount v)))
+  (check "and nothing moved" '(200 300) (list (hero-gold a) (hero-bank a)))
+  (check "Esc steps back to the account page" nil (bank-act g v #\Escape))
+  (check "the sum page is closed" nil (bank-view-mode v))
+  (check "the next key clears the notice" nil (bank-view-note v))
+  ;; an empty sum steps back and moves nothing
+  (bank-act g v #\w)
+  (check "Return on an empty sum just steps back" nil (bank-act g v #\Return))
+  (check "nothing withdrawn" '(200 300 nil)
+         (list (hero-gold a) (hero-bank a) (bank-view-mode v)))
+  ;; a withdrawal over the deposit
+  (bank-act g v #\w)
+  (dolist (c '(#\3 #\0 #\1)) (bank-act g v c))
+  (check "a withdrawal over the deposit is refused" nil (bank-act g v #\Return))
+  (check "with its own notice" "Not that much on deposit" (bank-view-note v))
+  (dolist (c '(#\5 #\0)) (bank-act g v c))
+  (check "a covered withdrawal lands" nil (bank-act g v #\Return))
+  (check "50 gold came back out" '(250 250) (list (hero-gold a) (hero-bank a)))
+  (check "the withdrawal event fired" '(:out "Alva" 50) (first deposits))
+  ;; the sum has a width: six digits and no more
+  (bank-act g v #\d)
+  (dolist (c '(#\1 #\2 #\3 #\4 #\5 #\6 #\7)) (bank-act g v c))
+  (check "the sum stops at six digits" "123456" (bank-view-amount v))
+  (bank-act g v #\Escape)
+  ;; pooling onto the hero at the counter
+  (check "p pools the party's gold onto Alva" nil (bank-act g v #\p))
+  (check "Bram's purse came over" '(290 0) (list (hero-gold a) (hero-gold b)))
+  (setf (hero-gold b) 40)
+  (decf (hero-gold a) 40)
+  ;; the sheet shows the deposit under the purse — only while there is one
+  (check-true "the character sheet shows the deposit"
+              (find "Bank 250 gp" (hero-summary-lines a g) :test #'equal))
+  (check "a hero with nothing on deposit keeps the shorter sheet" nil
+         (find-if (lambda (s) (search "Bank" s)) (hero-summary-lines b g)))
+  ;; Esc from the account page steps back to the pick page, from there leaves
+  (check "Esc lets Alva go from the counter" nil (bank-act g v #\Escape))
+  (check "nobody at the counter" nil (bank-view-hero v))
+  (check-true "and the bank is still standing" (game-location g))
+  ;; the fallen do no business
+  (damage-hero g b 999)
+  (check "picking a fallen hero keeps the pick page" nil (bank-act g v #\2))
+  (check "nobody at the counter still" nil (bank-view-hero v))
+  (check-true "and it is said why"
+              (find-if (lambda (s) (search "Bram is in no state to do business." s))
+                       (funcall msgs)))
+  (setf (hero-hp b) 5)
+  (check "Esc leaves the bank from the pick page" :left (bank-act g v #\Escape))
+  (check "the bank is left behind" nil (game-location g))
+  ;; interest: two in the hundred for every whole day, compounded and
+  ;; rounded down — 250 -> 255 -> 260 -> 265 over three days — settled
+  ;; on the doorstep, and only whole days count
+  (let ((opened (hero-bank-time a)))
+    (advance-time g (+ (* 3 +minutes-per-day+) 100))
+    (check "no interest between visits" 250 (hero-bank a))
+    (enter-location g '("The Test Vault" :bank :interest 2))
+    (check "three days' interest, compounded, rounded down" 265 (hero-bank a))
+    (check "the account is settled to the day, the hours carried"
+           (+ opened (* 3 +minutes-per-day+)) (hero-bank-time a))
+    (check-true "the earnings are announced"
+                (find-if (lambda (s) (search "Alva's deposit has earned 15 gold." s))
+                         (funcall msgs)))
+    (leave-location g)
+    ;; the carried hours make up a fourth day with the next advance
+    (advance-time g (- +minutes-per-day+ 100))
+    (enter-location g '("The Test Vault" :bank :interest 2))
+    (check "the fourth day pays on the carried hours" 270 (hero-bank a))
+    (check "settled to the fourth day" (+ opened (* 4 +minutes-per-day+))
+           (hero-bank-time a))
+    (leave-location g))
+  ;; a deposit too small to earn a whole coin a day earns nothing
+  (setf (hero-bank b) 40
+        (hero-bank-time b) (game-time g))
+  (advance-time g +minutes-per-day+)
+  (enter-location g '("The Test Vault" :bank :interest 2))
+  (check "forty gold at two in the hundred earns no whole coin" 40 (hero-bank b))
+  (check "but the day is still settled" (game-time g) (hero-bank-time b))
+  (check "the same day paid Alva her five" 275 (hero-bank a))
+  (leave-location g)
+  ;; a vault with no rate keeps the gold and says so
+  (enter-location g '("The Strongroom" :bank))
+  (check "no rate by default" 0 (bank-interest (game-location g)))
+  (check-true "and the menu says the vault pays nothing"
+              (find-if (lambda (s) (search "pays no interest" s))
+                       (menu-texts (bank-lines g (make-bank-view)))))
+  (advance-time g +minutes-per-day+)
+  (leave-location g)
+  (enter-location g '("The Strongroom" :bank))
+  (check "a day at no rate earns nothing" 275 (hero-bank a))
+  (check "location-act routes the bank" :left (location-act g (make-bank-view) #\Escape))
+  ;; the roster's accounts are settled with the party's
+  (let ((c (%combat-hero "Cato")))
+    (setf (hero-bank c) 1000
+          (hero-bank-time c) (game-time g)
+          (game-roster g) (list c))
+    (advance-time g +minutes-per-day+)
+    (enter-location g '("The Test Vault" :bank :interest 2))
+    (check "a hero waiting at the guild earns interest too" 1020 (hero-bank c))
+    (leave-location g))
+  ;; a bad rate is caught at the door
+  (check-error "a rate that is no whole number is refused"
+               (enter-location g '("Bad Bank" :bank :interest "lots")))
+  (check-error "a negative rate is refused"
+               (enter-location g '("Bad Bank" :bank :interest -1)))
+  (check "and the party is still outside" nil (game-location g))
+  ;; the account survives a save: the deposit and the settled-to minute
+  ;; (saved on the street — the keep's own shop stands on the start
+  ;; cell, and its stock is not registered this early in the suite)
+  (save-game g "tests/tmp-bank.sav")
+  (let* ((g2 (load-game "tests/tmp-bank.sav"))
+         (a2 (first (game-party g2))))
+    (check "the deposit is restored" (hero-bank a) (hero-bank a2))
+    (check "and the settled-to minute with it" (hero-bank-time a)
+           (hero-bank-time a2))
+    (check "the roster's account too" 1020 (hero-bank (first (game-roster g2)))))
+  (delete-file "tests/tmp-bank.sav"))
+
+;; A kind the engine has no mechanics for shows its :TEXT on the plain
+;; page — scenery with a line of its own — or the plain notice without
+;; one; a :TEXT that is no string is caught at the door.
+(let* ((m (parse-map *art* :name "test"))
+       (g (new-game m :party (list (%combat-hero)))))
+  (enter-location g '("The Test Yard" :stable :text "Horses stamp in the straw."))
+  (check "the plain page carries the location's own line"
+         '("*** The Test Yard ***" "" "Horses stamp in the straw." "" "EXIT")
+         (menu-texts (location-lines g nil)))
+  (check "and Esc leaves it" :left (location-act g nil #\Escape))
+  (enter-location g '("A Shed" :shed))
+  (check "without one, the plain notice" "There is nothing to do here."
+         (third (menu-texts (location-lines g nil))))
+  (location-act g nil #\Escape)
+  (check-error "a :text that is no string is refused"
+               (enter-location g '("Odd" :shed :text 5))))
+
 ;;; ---------------------------------------------------------------------
 ;;; The guild (:GUILD) — the Adventurers' Guild: characters made,
 ;;; parties formed, the roster of heroes waiting in the hall.
@@ -11329,6 +11539,8 @@ height" d)
          (list (hero-name h) (hero-level h) (hero-hp h)))
   (check "and defaults what it never knew" '(nil () ())
          (list (hero-race h) (hero-ailments h) (hero-class-levels h)))
+  (check "a pre-v10 hero has nothing on deposit" '(0 0)
+         (list (hero-bank h) (hero-bank-time h)))
   (check "the clock an old save did write is kept" 300 (game-time g))
   (check "position from the old save" '(1 0 1)
          (list (game-x g) (game-y g) (game-facing g))))

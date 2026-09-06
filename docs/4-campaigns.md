@@ -411,8 +411,9 @@ the same table from map data.  The running game is `tale:*game*`.
 | `:afflict`, `:cure` | HERO AILMENT | |
 | `:level-up`, `:class-change` | HERO | |
 | `:party-joined`, `:party-left` | HERO | the guild moved a hero |
-| `:coin` | AMOUNT | gold changed hands: a purchase, a sale, a temple, a fount, a pooled purse |
+| `:coin` | AMOUNT | gold changed hands: a purchase, a sale, a temple, a fount, a pooled purse, the bank's counter |
 | `:drink` | HERO | at the tavern |
+| `:deposit`, `:withdraw` | HERO AMOUNT | gold into the bank's vault, and back out |
 | `:temple-heal`, `:energy-restored` | HERO | |
 | `:item-passed` | FROM TO NAME | |
 | `:item-discarded`, `:item-used` | HERO NAME | |

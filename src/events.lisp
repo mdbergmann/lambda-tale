@@ -26,6 +26,8 @@
 ;;;   :level-up HERO         a hero rose a level
 ;;;   :loot ITEM HERO        a fallen monster's item found after a fight
 ;;;   :coin AMOUNT           gold changed hands in a shop (buy, sell)
+;;;   :deposit HERO AMOUNT   gold went into the bank's vault...
+;;;   :withdraw HERO AMOUNT  ... and came back out
 ;;; plus :spell-cast, :song-sung, :item-used, :item-passed, :drink,
 ;;; :hero-revived, :party-joined, :time-band, :sunrise, :sunset and
 ;;; :effect-expired from their subsystems — ATTACH-SOUNDS (sound.lisp)
