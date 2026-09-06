@@ -10940,9 +10940,12 @@ height" d)
 ;; a zone's doors fold into the walls — every door there is a house
 ;; front, so the amber stays with the party and the places found.
 ;;
-;; Two blocks face across a street.  The baker's :style 5 pins the
-;; north block to entry 2 (5 mod 3), the townhouse; the south block
-;; hashes from its first cell, (0,2), to entry 1, the cottage.
+;; Two blocks face across a street, and a third stands across a
+;; second street to the south.  The baker's :style 5 pins the north
+;; block to entry 2 (5 mod 3), the townhouse; the middle block hashes
+;; from its first cell, (0,2), to style 10 and entry 1, the cottage;
+;; the south block hashes from (0,4) to style 8 — a different style
+;; that maps to the north block's entry, the townhouse again.
 (with-open-file (s "tests/tmp-houses.map" :direction :output
                    :if-exists :supersede)
   (write-string "+-+-+-+-+-+
@@ -10950,6 +10953,10 @@ height" d)
 +D+D+D+-+D+
 |@        |
 +D+-+D+D+D+
+| | | | | |
++-+-+-+-+-+
+|         |
++D+D+D+D+D+
 | | | | | |
 +-+-+-+-+-+
 
@@ -10997,8 +11004,16 @@ height" d)
            :image "gfx/interior-0.iff")
          (cell-location-op m 0 2))
   (check "its doorless cell stays bare too" nil (cell-special m 1 2))
-  (check-true "one shared op list per style"
+  (check-true "one shared op list per block"
               (eq (cell-special m 0 2) (cell-special m 2 2)))
+  ;; the south block's style 8 and the north block's pinned 5 both
+  ;; map to entry 2: one list serves both, whatever the styles
+  (check "the south block wears the townhouse too" "A Tall Townhouse"
+         (first (cell-location-op m 0 4)))
+  (check-true "one shared op list per table entry, across styles"
+              (eq (cell-special m 0 0) (cell-special m 0 4)))
+  (check-true "different entries keep their own lists"
+              (not (eq (cell-special m 0 0) (cell-special m 0 2))))
   (check "the legend lists the tavern alone" '("The Snug")
          (mapcar #'fourth (map-legend-entries m nil :full t)))
   ;; the map page: doors fold into the walls and merge with them
@@ -11043,6 +11058,10 @@ height" d)
 +D+D+D+-+D+
 |@        |
 +D+-+D+D+D+
+| | | | | |
++-+-+-+-+-+
+|         |
++D+D+D+D+D+
 | | | | | |
 +-+-+-+-+-+
 

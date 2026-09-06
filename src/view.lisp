@@ -247,9 +247,10 @@ already carries; a LOCATION op of kind :house that names no picture
 of its own borrows the keys it lacks from the same entry, so a named
 householder's home is one line of map data.  Locations of other
 kinds and cells without a door are left alone.  The dealt-out ops are
-shared — one list per style — so a city's worth of houses costs the
-map a hash entry each and nothing more.  Reading the forms twice
-deals nothing twice: a cell that has its house keeps it."
+shared — one list per table entry, whatever styles map to it — so a
+city's worth of houses costs the map a hash entry each and nothing
+more.  Reading the forms twice deals nothing twice: a cell that has
+its house keeps it."
   (when (dungeon-map-houses map)
     (dlog-timed ("houses ~A" (dungeon-map-name map))
       (let* ((w (dungeon-map-width map))
@@ -260,7 +261,9 @@ deals nothing twice: a cell that has its house keeps it."
              ;; building cell would cons a key and hash it under EQUAL
              ;; five hundred times over, and a 68020 notices
              (cell-ops (make-array (* w h) :initial-element nil))
-             (shared (make-hash-table)))     ; style -> the ops list dealt out
+             (houses (dungeon-map-houses map))
+             (n (length houses))
+             (shared (make-hash-table)))     ; entry index -> the ops list dealt out
         (maphash (lambda (cell ops)
                    (setf (aref cell-ops (+ (car cell) (* (cdr cell) w))) ops))
                  (dungeon-map-specials map))
@@ -282,10 +285,11 @@ deals nothing twice: a cell that has its house keeps it."
                     (let* ((ops (aref cell-ops i))
                            (loc (%ops-location ops)))
                       (cond ((and (null loc) (door-p i))
-                             (let ((house (or (gethash style shared)
-                                              (setf (gethash style shared)
-                                                    (list (%house-op
-                                                           (%house-entry map style)))))))
+                             (let* ((k (mod style n))
+                                    (house (or (gethash k shared)
+                                               (setf (gethash k shared)
+                                                     (list (%house-op
+                                                            (nth k houses)))))))
                                (setf (cell-special map x y)
                                      (append ops house))))
                             ((and loc (eq (third loc) :house))
