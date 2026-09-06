@@ -126,50 +126,80 @@ VARIANT-COUNT) stays uniform over the usual variant counts."
     (when (eq (cell-wall map x y d) :open)
       (return nil))))
 
+(defun %ops-location (ops)
+  "The LOCATION op among a cell's OPS, whole, or NIL — the find behind
+CELL-LOCATION-OP, for a caller that already holds the ops."
+  (find-if (lambda (op)
+             (and (consp op) (symbolp (first op))
+                  (string-equal (symbol-name (first op)) "LOCATION")))
+           ops))
+
 (defun %building-styles (map)
   "Vector of W*H style values: for every solid cell the style of the
 building it belongs to, NIL for a cell the party can walk in.  Flood-
 filled once per map and cached in *BUILDING-STYLES* (see
 %WALL-STYLE) — every wall of one mass then answers with the same
-style, so a block-long house wears one look."
+style, so a block-long house wears one look.  The flood reads the
+packed wall bytes and a pin vector drawn off the specials once: a
+city is nine hundred cells, and a special probe apiece — a consed key
+hashed under EQUAL — was most of a 68020's town load."
   (if (eq (car *building-styles*) map)
       (cdr *building-styles*)
-      (let* ((w (dungeon-map-width map))
-             (h (dungeon-map-height map))
-             (styles (make-array (* w h) :initial-element nil)))
-        (dotimes (sy h)
-          (dotimes (sx w)
-            (when (and (null (aref styles (+ sx (* sy w))))
-                       (%cell-solid-p map sx sy))
-              ;; flood this mass, picking up the :STYLE any LOCATION op
-              ;; inside it pins; (SX,SY) — scan order, so deterministic
-              ;; — anchors the fallback hash
-              (let ((stack (list (cons sx sy)))
-                    (cells '())
-                    (pinned nil))
-                (setf (aref styles (+ sx (* sy w))) :seen)
-                (loop while stack
-                      do (let* ((cell (pop stack))
-                                (cx (car cell))
-                                (cy (cdr cell)))
-                           (push cell cells)
-                           (unless pinned
-                             (setf pinned (%location-style map cx cy)))
-                           (dotimes (d 4)
-                             (multiple-value-bind (nx ny)
-                                 (neighbor map cx cy d)
-                               (when (and nx
-                                          (null (aref styles
-                                                      (+ nx (* ny w))))
-                                          (%cell-solid-p map nx ny))
-                                 (setf (aref styles (+ nx (* ny w))) :seen)
-                                 (push (cons nx ny) stack))))))
-                (let ((style (or pinned (%coord-style sx sy))))
-                  (dolist (cell cells)
-                    (setf (aref styles (+ (car cell) (* (cdr cell) w)))
-                          style)))))))
-        (setf *building-styles* (cons map styles))
-        styles)))
+      (dlog-timed ("building styles ~A" (dungeon-map-name map))
+        (let* ((w (dungeon-map-width map))
+               (h (dungeon-map-height map))
+               (walls (dungeon-map-walls map))
+               (styles (make-array (* w h) :initial-element nil))
+               (pins (make-array (* w h) :initial-element nil)))
+          ;; the :STYLE any LOCATION op pins, by cell
+          (maphash (lambda (cell ops)
+                     (let* ((loc (%ops-location ops))
+                            (style (and loc (getf (cdddr loc) :style))))
+                       (when (integerp style)
+                         (setf (aref pins (+ (car cell) (* (cdr cell) w)))
+                               style))))
+                   (dungeon-map-specials map))
+          (flet ((solid-p (i)
+                   ;; walled in on all four sides: no wall byte reads 0,
+                   ;; :open (see *WALL-DECODE*)
+                   (let ((base (* 4 i)))
+                     (and (/= 0 (aref walls base))
+                          (/= 0 (aref walls (+ base 1)))
+                          (/= 0 (aref walls (+ base 2)))
+                          (/= 0 (aref walls (+ base 3)))))))
+            (dotimes (sy h)
+              (dotimes (sx w)
+                (let ((si (+ sx (* sy w))))
+                  (when (and (null (aref styles si)) (solid-p si))
+                    ;; flood this mass, picking up the :STYLE any
+                    ;; LOCATION op inside it pins; (SX,SY) — scan order,
+                    ;; so deterministic — anchors the fallback hash
+                    (let ((stack (list (cons sx sy)))
+                          (cells '())
+                          (pinned nil))
+                      (setf (aref styles si) :seen)
+                      (loop while stack
+                            do (let* ((cell (pop stack))
+                                      (cx (car cell))
+                                      (cy (cdr cell))
+                                      (ci (+ cx (* cy w))))
+                                 (push ci cells)
+                                 (unless pinned
+                                   (setf pinned (aref pins ci)))
+                                 (dotimes (d 4)
+                                   (multiple-value-bind (nx ny)
+                                       (neighbor map cx cy d)
+                                     (when nx
+                                       (let ((ni (+ nx (* ny w))))
+                                         (when (and (null (aref styles ni))
+                                                    (solid-p ni))
+                                           (setf (aref styles ni) :seen)
+                                           (push (cons nx ny) stack))))))))
+                      (let ((style (or pinned (%coord-style sx sy))))
+                        (dolist (ci cells)
+                          (setf (aref styles ci) style)))))))))
+          (setf *building-styles* (cons map styles))
+          styles))))
 
 (defun %wall-style (map x y)
   "Deterministic style index of the building whose mass fills cell
@@ -221,51 +251,60 @@ shared — one list per style — so a city's worth of houses costs the
 map a hash entry each and nothing more.  Reading the forms twice
 deals nothing twice: a cell that has its house keeps it."
   (when (dungeon-map-houses map)
-    (let* ((w (dungeon-map-width map))
-           (h (dungeon-map-height map))
-           (styles (%building-styles map))   ; kept: the SETFs below drop the cache
-           (shared (make-hash-table)))       ; style -> the ops list dealt out
-      (flet ((location-op (ops)
-               (find-if (lambda (op)
-                          (and (consp op) (symbolp (first op))
-                               (string-equal (symbol-name (first op))
-                                             "LOCATION")))
-                        ops))
-             (has-door-p (x y)
-               (dotimes (d 4 nil)
-                 (when (eq (cell-wall map x y d) :door)
-                   (return t))))
-             (plist-has-p (plist key)
-               (loop for tail on plist by #'cddr
-                     thereis (eq (first tail) key))))
-        (dotimes (y h)
-          (dotimes (x w)
-            (let ((style (aref styles (+ x (* y w)))))
-              (when style                   ; a building cell
-                (let* ((ops (cell-special map x y))
-                       (loc (location-op ops)))
-                  (cond ((and (null loc) (has-door-p x y))
-                         (let ((house (or (gethash style shared)
-                                          (setf (gethash style shared)
-                                                (list (%house-op
-                                                       (%house-entry map style)))))))
-                           (setf (cell-special map x y)
-                                 (append ops house))))
-                        ((and loc (eq (third loc) :house))
-                         (let ((missing
-                                 (loop for (key value) on (rest (%house-entry map style))
-                                         by #'cddr
-                                       unless (plist-has-p (cdddr loc) key)
-                                         append (list key value))))
-                           (when missing
-                             (setf (cell-special map x y)
-                                   (substitute (append loc missing) loc
-                                               ops))))))))))))
+    (dlog-timed ("houses ~A" (dungeon-map-name map))
+      (let* ((w (dungeon-map-width map))
+             (h (dungeon-map-height map))
+             (walls (dungeon-map-walls map))
+             (styles (%building-styles map))
+             ;; each cell's ops, read off the specials once: a probe per
+             ;; building cell would cons a key and hash it under EQUAL
+             ;; five hundred times over, and a 68020 notices
+             (cell-ops (make-array (* w h) :initial-element nil))
+             (shared (make-hash-table)))     ; style -> the ops list dealt out
+        (maphash (lambda (cell ops)
+                   (setf (aref cell-ops (+ (car cell) (* (cdr cell) w))) ops))
+                 (dungeon-map-specials map))
+        (flet ((door-p (i)
+                 ;; a door on any side: wall byte 2 (see *WALL-DECODE*)
+                 (let ((base (* 4 i)))
+                   (or (= 2 (aref walls base))
+                       (= 2 (aref walls (+ base 1)))
+                       (= 2 (aref walls (+ base 2)))
+                       (= 2 (aref walls (+ base 3))))))
+               (plist-has-p (plist key)
+                 (loop for tail on plist by #'cddr
+                       thereis (eq (first tail) key))))
+          (let ((i 0))
+            (dotimes (y h)
+              (dotimes (x w)
+                (let ((style (aref styles i)))
+                  (when style                 ; a building cell
+                    (let* ((ops (aref cell-ops i))
+                           (loc (%ops-location ops)))
+                      (cond ((and (null loc) (door-p i))
+                             (let ((house (or (gethash style shared)
+                                              (setf (gethash style shared)
+                                                    (list (%house-op
+                                                           (%house-entry map style)))))))
+                               (setf (cell-special map x y)
+                                     (append ops house))))
+                            ((and loc (eq (third loc) :house))
+                             (let ((missing
+                                     (loop for (key value)
+                                             on (rest (%house-entry map style))
+                                               by #'cddr
+                                           unless (plist-has-p (cdddr loc) key)
+                                             append (list key value))))
+                               (when missing
+                                 (setf (cell-special map x y)
+                                       (substitute (append loc missing) loc
+                                                   ops)))))))))
+                (incf i)))))
         ;; the SETFs above dropped the one-entry style cache, and
         ;; nothing dealt out pins a style, so the vector is still the
         ;; map's: hand it back rather than flood the map again for the
-        ;; first view — the flood is what a 68020 notices
-        (setf *building-styles* (cons map styles)))))
+        ;; first view
+        (setf *building-styles* (cons map styles))))))
 
 (defun compute-view (map x y facing &optional (depth +view-depth+)
                                       (flanks (%draw-flanks)))
