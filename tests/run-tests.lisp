@@ -10968,6 +10968,10 @@ height" d)
   (message \"A bell rings.\"))
 " s))
 (let ((m (load-map-file "tests/tmp-houses.map")))
+  ;; dealing the houses out floods the map for its building styles;
+  ;; the first view must not flood it again (a 68020 notices)
+  (check-true "the expansion leaves the style cache warm"
+              (eq (car *building-styles*) m))
   (check "the house table is zone data" 3 (length (dungeon-map-houses m)))
   (check "the baker's pin picks the north block's entry" 2
          (mod (%wall-style m 0 0) 3))

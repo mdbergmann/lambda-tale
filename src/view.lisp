@@ -260,7 +260,12 @@ deals nothing twice: a cell that has its house keeps it."
                            (when missing
                              (setf (cell-special map x y)
                                    (substitute (append loc missing) loc
-                                               ops)))))))))))))))
+                                               ops))))))))))))
+        ;; the SETFs above dropped the one-entry style cache, and
+        ;; nothing dealt out pins a style, so the vector is still the
+        ;; map's: hand it back rather than flood the map again for the
+        ;; first view — the flood is what a 68020 notices
+        (setf *building-styles* (cons map styles)))))
 
 (defun compute-view (map x y facing &optional (depth +view-depth+)
                                       (flanks (%draw-flanks)))
