@@ -150,7 +150,8 @@ hashed under EQUAL — was most of a 68020's town load."
                (h (dungeon-map-height map))
                (walls (dungeon-map-walls map))
                (styles (make-array (* w h) :initial-element nil))
-               (pins (make-array (* w h) :initial-element nil)))
+               (pins (make-array (* w h) :initial-element nil))
+               (wrap (dungeon-map-wrap map)))
           ;; the :STYLE any LOCATION op pins, by cell
           (maphash (lambda (cell ops)
                      (let* ((loc (%ops-location ops))
@@ -159,14 +160,27 @@ hashed under EQUAL — was most of a 68020's town load."
                          (setf (aref pins (+ (car cell) (* (cdr cell) w)))
                                style))))
                    (dungeon-map-specials map))
-          (flet ((solid-p (i)
-                   ;; walled in on all four sides: no wall byte reads 0,
-                   ;; :open (see *WALL-DECODE*)
-                   (let ((base (* 4 i)))
-                     (and (/= 0 (aref walls base))
-                          (/= 0 (aref walls (+ base 1)))
-                          (/= 0 (aref walls (+ base 2)))
-                          (/= 0 (aref walls (+ base 3)))))))
+          (macrolet ((solid-p (i)
+                       ;; walled in on all four sides: no wall byte
+                       ;; reads 0, :open (see *WALL-DECODE*).  A macro,
+                       ;; not a local function: the flood asks two
+                       ;; thousand times over a city, and a call apiece
+                       ;; is what a 68020 pays for
+                       `(let ((base (* 4 ,i)))
+                          (and (/= 0 (aref walls base))
+                               (/= 0 (aref walls (+ base 1)))
+                               (/= 0 (aref walls (+ base 2)))
+                               (/= 0 (aref walls (+ base 3))))))
+                     (visit (index)
+                       ;; take the neighbour at INDEX — NIL off the edge
+                       ;; of a map that does not wrap — into the mass
+                       ;; when it is solid and unseen
+                       `(let ((ni ,index))
+                          (when (and ni
+                                     (null (aref styles ni))
+                                     (solid-p ni))
+                            (setf (aref styles ni) :seen)
+                            (push ni stack)))))
             (dotimes (sy h)
               (dotimes (sx w)
                 (let ((si (+ sx (* sy w))))
@@ -174,27 +188,29 @@ hashed under EQUAL — was most of a 68020's town load."
                     ;; flood this mass, picking up the :STYLE any
                     ;; LOCATION op inside it pins; (SX,SY) — scan order,
                     ;; so deterministic — anchors the fallback hash
-                    (let ((stack (list (cons sx sy)))
+                    (let ((stack (list si))
                           (cells '())
                           (pinned nil))
                       (setf (aref styles si) :seen)
                       (loop while stack
-                            do (let* ((cell (pop stack))
-                                      (cx (car cell))
-                                      (cy (cdr cell))
-                                      (ci (+ cx (* cy w))))
+                            do (let ((ci (pop stack)))
                                  (push ci cells)
                                  (unless pinned
                                    (setf pinned (aref pins ci)))
-                                 (dotimes (d 4)
-                                   (multiple-value-bind (nx ny)
-                                       (neighbor map cx cy d)
-                                     (when nx
-                                       (let ((ni (+ nx (* ny w))))
-                                         (when (and (null (aref styles ni))
-                                                    (solid-p ni))
-                                           (setf (aref styles ni) :seen)
-                                           (push (cons nx ny) stack))))))))
+                                 ;; the four neighbours by index
+                                 ;; arithmetic — NEIGHBOR's edge and
+                                 ;; wrap rules, without the call and its
+                                 ;; two values: the calls were most of
+                                 ;; the flood on a 68020
+                                 (multiple-value-bind (cy cx) (floor ci w)
+                                   (visit (cond ((> cy 0) (- ci w))
+                                                (wrap (+ ci (* w (1- h))))))
+                                   (visit (cond ((< cx (1- w)) (1+ ci))
+                                                (wrap (- ci (1- w)))))
+                                   (visit (cond ((< cy (1- h)) (+ ci w))
+                                                (wrap (- ci (* w (1- h))))))
+                                   (visit (cond ((> cx 0) (1- ci))
+                                                (wrap (+ ci (1- w))))))))
                       (let ((style (or pinned (%coord-style sx sy))))
                         (dolist (ci cells)
                           (setf (aref styles ci) style)))))))))

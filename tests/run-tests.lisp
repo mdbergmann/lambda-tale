@@ -774,6 +774,23 @@ height" d)
   (check-true "dropping the op drops the pin"
               (/= 5 (%wall-style m 0 0))))
 
+;; A wrapping map's masses join across its edges, the way NEIGHBOR
+;; wraps: the lone houses at either end of this 4x1 wrapping row are
+;; one building; on the same art without wrap they are two.
+(defparameter *wrap-row-art*
+"+-+ + +-+
+| |   | |
++-+ + +-+")
+
+(let ((wrapped (parse-map *wrap-row-art* :name "wrap-row" :wrap t))
+      (flat (parse-map *wrap-row-art* :name "flat-row")))
+  (check-true "both ends of the row are building mass"
+              (and (%cell-solid-p wrapped 0 0) (%cell-solid-p wrapped 3 0)))
+  (check "wrapping: the two ends are one building"
+         (%wall-style wrapped 0 0) (%wall-style wrapped 3 0))
+  (check-true "not wrapping: each end is a building of its own"
+              (/= (%wall-style flat 0 0) (%wall-style flat 3 0))))
+
 ;; The view sees it: walking the street, both blocks keep their style
 ;; at every depth the party looks along.
 (let* ((m (parse-map *street-art* :name "street-view"))
