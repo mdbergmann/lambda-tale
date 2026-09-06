@@ -184,6 +184,84 @@ pack without variants renders every style the same."
       (%location-style map x y)
       (%coord-style x y)))
 
+;;; Houses by rule.  A city street in the Bard's Tale manner has a
+;;; front door on every cell, and most of them open into nothing more
+;;; than a plain house — the same three or four houses over and over,
+;;; one per look the tile pack can wear.  Spelled out per door that is
+;;; hundreds of LOCATION ops, the bulk of a city map's story forms and
+;;; of its load time on a 68020.  So a zone declares the houses ONCE, a
+;;; :HOUSES table in its ZONE form with one entry per wall style, and
+;;; the table is dealt out here when the story forms are in: a
+;;; building's style picks its house, the way it already picks its
+;;; wall pieces, and the facade the party faces is the wall it stood
+;;; before.  The specials the map does spell out are then the places
+;;; that matter.
+
+(defun %house-entry (map style)
+  "The :HOUSES entry for wall style STYLE — the table wraps like the
+pack's piece variants do (see %WALL-STYLE and VIEW-BLIT-LIST)."
+  (let ((houses (dungeon-map-houses map)))
+    (nth (mod style (length houses)) houses)))
+
+(defun %house-op (entry)
+  "House-table ENTRY (TITLE ARG...) as a LOCATION op of kind :house."
+  (list* 'location (first entry) :house (rest entry)))
+
+(defun %expand-houses (map)
+  "Deal MAP's :HOUSES table out over its doors — the last step of
+reading the story forms (%PARSE-MAP-FORMS-STREAM), nothing at all for
+a map without a table.  Every building cell (walled in, see
+%CELL-SOLID-P) with a door and no LOCATION op of its own gets the
+house of its building's style, appended after whatever ops the cell
+already carries; a LOCATION op of kind :house that names no picture
+of its own borrows the keys it lacks from the same entry, so a named
+householder's home is one line of map data.  Locations of other
+kinds and cells without a door are left alone.  The dealt-out ops are
+shared — one list per style — so a city's worth of houses costs the
+map a hash entry each and nothing more.  Reading the forms twice
+deals nothing twice: a cell that has its house keeps it."
+  (when (dungeon-map-houses map)
+    (let* ((w (dungeon-map-width map))
+           (h (dungeon-map-height map))
+           (styles (%building-styles map))   ; kept: the SETFs below drop the cache
+           (shared (make-hash-table)))       ; style -> the ops list dealt out
+      (flet ((location-op (ops)
+               (find-if (lambda (op)
+                          (and (consp op) (symbolp (first op))
+                               (string-equal (symbol-name (first op))
+                                             "LOCATION")))
+                        ops))
+             (has-door-p (x y)
+               (dotimes (d 4 nil)
+                 (when (eq (cell-wall map x y d) :door)
+                   (return t))))
+             (plist-has-p (plist key)
+               (loop for tail on plist by #'cddr
+                     thereis (eq (first tail) key))))
+        (dotimes (y h)
+          (dotimes (x w)
+            (let ((style (aref styles (+ x (* y w)))))
+              (when style                   ; a building cell
+                (let* ((ops (cell-special map x y))
+                       (loc (location-op ops)))
+                  (cond ((and (null loc) (has-door-p x y))
+                         (let ((house (or (gethash style shared)
+                                          (setf (gethash style shared)
+                                                (list (%house-op
+                                                       (%house-entry map style)))))))
+                           (setf (cell-special map x y)
+                                 (append ops house))))
+                        ((and loc (eq (third loc) :house))
+                         (let ((missing
+                                 (loop for (key value) on (rest (%house-entry map style))
+                                         by #'cddr
+                                       unless (plist-has-p (cdddr loc) key)
+                                         append (list key value))))
+                           (when missing
+                             (setf (cell-special map x y)
+                                   (substitute (append loc missing) loc
+                                               ops)))))))))))))))
+
 (defun compute-view (map x y facing &optional (depth +view-depth+)
                                       (flanks (%draw-flanks)))
   "List of VIEW-SLICEs visible from (X,Y) looking FACING, nearest first.

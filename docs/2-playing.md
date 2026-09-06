@@ -104,7 +104,10 @@ range and duration, and what it does.  `c` on a spell card casts it,
 `f` toggles the omniscient debug view; `u`/`d` or the scrollbar
 scroll a map too tall to show whole (Amiga only — the host shows what
 fits); `m`, `Esc` or a click elsewhere close it.  The map is black ink
-on the grey page, doors and the party amber.  A legend beside it lists
+on the grey page, doors and the party amber — except in a town whose
+every door is a house front (a zone with a house table, see
+[Worlds](3-worlds.md)), where doors draw as walls and the amber is
+kept for the party and the places found.  A legend beside it lists
 the special places the party has found — shops, taverns and the
 like, each marker also drawn on its cell; plain houses are scenery
 and carry none — and a footer shows the zone, position and game

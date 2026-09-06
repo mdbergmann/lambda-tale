@@ -71,6 +71,7 @@ the first line beginning with `(` or `;`.
 | `:encounter-chance` | percent chance per step |
 | `:night-encounters`, `:night-encounter-chance` | the pair an outdoor zone switches to after dark, each falling back to the base key it goes without |
 | `:idle-encounter-minutes` | this zone's own idle vigil in game minutes; an explicit `nil` makes loitering here safe |
+| `:houses` | the house table, `((TITLE ARG...) ...)`, one entry per wall style: what a door with nothing behind it opens into — see *Houses by rule* under Locations |
 
 ### Darkness and light
 
@@ -294,6 +295,33 @@ the closed shop keeps its street facade.
 A page's title banner drops its closing `***` when the full `*** TITLE
 ***` would overflow the narrowest takeover column, so a long title
 costs the page no row.
+
+**Houses by rule.**  A city street in the Bard's Tale manner has a
+front door on every cell, and most of them open into nothing more
+than a plain house.  Rather than a `location` op per door, the zone
+declares a **house table**:
+
+```lisp
+(zone :kind :city :title "Closure"
+      :houses (("A Timber House"   :facade "gfx/house-1.iff" :image "gfx/interior-1.iff")
+               ("A Stone Cottage"  :facade "gfx/house-0.iff" :image "gfx/interior-0.iff")
+               ("A Tall Townhouse" :facade "gfx/house-2.iff" :image "gfx/interior-2.iff")))
+```
+
+Each entry is the tail of a `:house` location op past its kind, and
+there is one per wall style, so the house the party steps into wears
+the front it stood before (the table wraps the way the tile pack's
+piece variants do; a `:style` pin on any location in the block picks
+the entry as it picks the pieces).  When the map's story forms are
+read, every walled-in cell with a door and no `location` of its own
+becomes the house of its block's style, appended after any other ops
+on the cell; a `:house` location that names no picture borrows the
+keys it lacks from its entry, so a named householder's home is one
+line, `(location "The Baker's House" :house)`.  A door into a
+location of another kind, and a cell without a door, are left alone.
+On the map page such a zone draws its doors as walls: every door
+there is a house front, and the amber is kept for the party and the
+places found.
 
 ## What the automap shows
 

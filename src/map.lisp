@@ -90,6 +90,10 @@
                       ;   dark, or NIL to use ENCOUNTERS at all hours
   night-encounter-chance ; (ZONE :NIGHT-ENCOUNTER-CHANCE P), or NIL to
                       ;   use ENCOUNTER-CHANCE at all hours
+  houses              ; (ZONE :HOUSES ((TITLE ARG...) ...)) — what a
+                      ;   door with nothing behind it opens into, one
+                      ;   entry per wall style (see %EXPAND-HOUSES in
+                      ;   view.lisp), or NIL
   (idle-encounter-minutes ; (ZONE :IDLE-ENCOUNTER-MINUTES N-OR-NIL) —
    :default))         ;   the zone's own idle-vigil period, NIL for a
                       ;   zone where loitering is safe, or :DEFAULT
@@ -342,6 +346,24 @@ campaign may load after the map."
           (error "~A: zone ~S distance ~S in ~S must be a positive ~
 integer in feet" path key distance entry))))))
 
+(defun %zone-houses (path houses)
+  "Validate a ZONE :HOUSES table: a list of (TITLE ARG...) entries,
+TITLE a string and the ARGs a keyword plist — each the tail of a
+:house LOCATION op past its kind.  Returns the table."
+  (unless (and (consp houses) (listp (cdr (last houses))))
+    (error "~A: zone :houses ~S must be a list of (TITLE ARG...) ~
+entries, one per wall style" path houses))
+  (dolist (entry houses houses)
+    (unless (and (consp entry) (listp (cdr (last entry)))
+                 (stringp (first entry)))
+      (error "~A: zone :houses entry ~S must be (TITLE ARG...) with a ~
+string title" path entry))
+    (let ((args (rest entry)))
+      (unless (and (evenp (length args))
+                   (loop for key in args by #'cddr always (keywordp key)))
+        (error "~A: zone :houses entry ~S: the args after the title ~
+must be a keyword plist (:facade FILE :image FILE ...)" path entry)))))
+
 (defun %apply-map-form (map form path)
   (unless (and (consp form) (symbolp (first form)))
     (error "~A: invalid map form ~S (expected (zone ...) or ~
@@ -359,6 +381,7 @@ integer in feet" path key distance entry))))))
          (destructuring-bind (&key kind title wrap start-facing gfx sfx dark
                                    sky ground encounters encounter-chance
                                    night-encounters night-encounter-chance
+                                   houses
                                    (idle-encounter-minutes
                                     nil idle-encounter-minutes-p))
              (rest form)
@@ -407,6 +430,8 @@ or a positive integer (cells of sight in the dark)" path dark))
              (setf (dungeon-map-night-encounter-chance map)
                    (%zone-encounter-chance path :night-encounter-chance
                                            night-encounter-chance)))
+           (when houses
+             (setf (dungeon-map-houses map) (%zone-houses path houses)))
            ;; an EXPLICIT :idle-encounter-minutes counts even when NIL
            ;; — that is the friendly zone where loitering is safe
            (when idle-encounter-minutes-p
@@ -451,11 +476,13 @@ about its roof — so this answers per pen rather than all or nothing."
 
 (defun %parse-map-forms-stream (map in path)
   "Read map data forms from stream IN until EOF and apply them to MAP
-— *READ-EVAL* bound to NIL, forms never evaluated.  When the debug log
-is enabled, leaves one line splitting the cost between READ and apply
-(the story-forms leg is the bulk of a cached city load on a 68020 —
-the split says where); when disabled this timing bookkeeping is
-skipped entirely, same as DLOG-TIMED."
+— *READ-EVAL* bound to NIL, forms never evaluated — then deal the
+zone's :HOUSES table out over the doors the forms left bare
+\(%EXPAND-HOUSES).  When the debug log is enabled, leaves one line
+splitting the cost between READ and apply (the story-forms leg is the
+bulk of a cached city load on a 68020 — the split says where); when
+disabled this timing bookkeeping is skipped entirely, same as
+DLOG-TIMED."
   (let ((*read-eval* nil)
         (*package* (find-package :tale))
         (forms 0))
@@ -486,7 +513,8 @@ skipped entirely, same as DLOG-TIMED."
             (when (eq form in)
               (return))
             (%apply-map-form map form path)
-            (incf forms))))))
+            (incf forms))))
+    (%expand-houses map)))
 
 (defun %parse-map-forms (map string path)
   (with-input-from-string (in string)
@@ -500,7 +528,7 @@ the map, read with *READ-EVAL* bound to NIL and never evaluated:
           :sfx SOUNDS :dark D :sky C :ground C
           :encounters T :encounter-chance P
           :night-encounters T :night-encounter-chance P
-          :idle-encounter-minutes M)
+          :houses H :idle-encounter-minutes M)
                              zone metadata: KIND is :dungeon (default),
                              :city, ... — maps self-describe what they
                              are; PACK names the zone's tile-pack
@@ -522,6 +550,10 @@ the map, read with *READ-EVAL* bound to NIL and never evaluated:
                              taking over after dark in an outdoor zone —
                              see MAYBE-WANDERING-ENCOUNTER in combat.lisp
                              and the *ENCOUNTER-RATE* dial;
+                             :houses H is the house table ((TITLE
+                             ARG...) ...), one entry per wall style:
+                             what a door with nothing behind it opens
+                             into (see %EXPAND-HOUSES in view.lisp);
                              :idle-encounter-minutes M sets the zone's
                              own idle-vigil period (game-minutes per
                              idle wandering roll), an explicit NIL a

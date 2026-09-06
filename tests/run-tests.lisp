@@ -10928,6 +10928,148 @@ height" d)
   (check "still facing away from the door" :west
          (dir-keyword (game-facing g))))
 
+;; Houses by rule (engine 0.52): a zone's :HOUSES table says what a
+;; door with nothing behind it opens into, one entry per wall style —
+;; a city with a front door on every street-facing cell declares
+;; three houses instead of three hundred.  The table is dealt out when
+;; the story forms are read (%EXPAND-HOUSES): a building cell with a
+;; door and no LOCATION op of its own gets the house of its building's
+;; style, appended after the ops the cell carries; a :house location
+;; naming no picture borrows the keys it lacks; locations of other
+;; kinds and doorless cells are left alone.  And on the map page such
+;; a zone's doors fold into the walls — every door there is a house
+;; front, so the amber stays with the party and the places found.
+;;
+;; Two blocks face across a street.  The baker's :style 5 pins the
+;; north block to entry 2 (5 mod 3), the townhouse; the south block
+;; hashes from its first cell, (0,2), to entry 1, the cottage.
+(with-open-file (s "tests/tmp-houses.map" :direction :output
+                   :if-exists :supersede)
+  (write-string "+-+-+-+-+-+
+| | | | | |
++D+D+D+-+D+
+|@        |
++D+-+D+D+D+
+| | | | | |
++-+-+-+-+-+
+
+(zone :kind :city :title \"Rowton\"
+      :houses ((\"A Timber House\" :facade \"gfx/house-1.iff\"
+                :image \"gfx/interior-1.iff\")
+               (\"A Stone Cottage\" :facade \"gfx/house-0.iff\"
+                :image \"gfx/interior-0.iff\")
+               (\"A Tall Townhouse\" :facade \"gfx/house-2.iff\"
+                :image \"gfx/interior-2.iff\")))
+(special (1 0)
+  (location \"The Baker's House\" :house :style 5))
+(special (2 0)
+  (location \"The Snug\" :tavern :price 1))
+(special (4 0)
+  (message \"A bell rings.\"))
+" s))
+(let ((m (load-map-file "tests/tmp-houses.map")))
+  (check "the house table is zone data" 3 (length (dungeon-map-houses m)))
+  (check "the baker's pin picks the north block's entry" 2
+         (mod (%wall-style m 0 0) 3))
+  (check "the south block hashes to another entry" 1
+         (mod (%wall-style m 0 2) 3))
+  (check "a door with nothing behind it opens into the block's house"
+         '("A Tall Townhouse" :house :facade "gfx/house-2.iff"
+           :image "gfx/interior-2.iff")
+         (cell-location-op m 0 0))
+  (check "a named house borrows the pictures it did not name"
+         '("The Baker's House" :house :style 5 :facade "gfx/house-2.iff"
+           :image "gfx/interior-2.iff")
+         (cell-location-op m 1 0))
+  (check "a location of another kind is left alone"
+         '("The Snug" :tavern :price 1) (cell-location-op m 2 0))
+  (check "a doorless building cell stays bare" nil (cell-special m 3 0))
+  (check "the house comes after the cell's own ops"
+         '(message location) (mapcar #'first (cell-special m 4 0)))
+  (check "...and is the block's house" "A Tall Townhouse"
+         (second (second (cell-special m 4 0))))
+  (check "across the street the block wears the cottage"
+         '("A Stone Cottage" :house :facade "gfx/house-0.iff"
+           :image "gfx/interior-0.iff")
+         (cell-location-op m 0 2))
+  (check "its doorless cell stays bare too" nil (cell-special m 1 2))
+  (check-true "one shared op list per style"
+              (eq (cell-special m 0 2) (cell-special m 2 2)))
+  (check "the legend lists the tavern alone" '("The Snug")
+         (mapcar #'fourth (map-legend-entries m nil :full t)))
+  ;; the map page: doors fold into the walls and merge with them
+  (multiple-value-bind (walls doors) (map-edge-runs m nil 0 0 5 3)
+    (check "no door runs in a zone of house fronts" nil doors)
+    (check-true "the north block's door row is one wall run"
+                (member '(t 0 1 5) walls :test #'equal))
+    (check-true "the south block's too"
+                (member '(t 0 2 5) walls :test #'equal)))
+  ;; the party sees it: the facade from the street, the house inside
+  (let ((g (new-game m :party (list (%combat-hero)))))
+    (check-true "facing the door shows the block's facade"
+                (let ((p (facing-location-image-path g)))
+                  (and p (search "gfx/house-2.iff" p) t)))
+    (check "the door opens into the house" :door (move-party g))
+    (check "the house is the block's" "A Tall Townhouse"
+           (location-title (game-location g)))
+    (check-true "its interior is the entry's"
+                (let ((p (location-image-path g)))
+                  (and p (search "gfx/interior-2.iff" p) t)))
+    (leave-location g))
+  ;; reading the forms again deals nothing twice
+  (%parse-map-forms m "" "again")
+  (check "a cell that has its house keeps it" 2 (length (cell-special m 4 0)))
+  (check "a filled house is not filled again"
+         '("The Baker's House" :house :style 5 :facade "gfx/house-2.iff"
+           :image "gfx/interior-2.iff")
+         (cell-location-op m 1 0))
+  ;; the cached load (the sidecar the load above wrote) deals the same
+  (let ((m2 (load-map-file "tests/tmp-houses.map")))
+    (check "the cached load deals the houses out too"
+           (cell-location-op m 0 0) (cell-location-op m2 0 0))
+    (check "...and fills the named house"
+           (cell-location-op m 1 0) (cell-location-op m2 1 0))))
+
+;; without a table a door hides nothing, and the map page keeps its
+;; amber doors
+(with-open-file (s "tests/tmp-nohouses.map" :direction :output
+                   :if-exists :supersede)
+  (write-string "+-+-+-+-+-+
+| | | | | |
++D+D+D+-+D+
+|@        |
++D+-+D+D+D+
+| | | | | |
++-+-+-+-+-+
+
+(zone :kind :city :title \"Bareton\")
+" s))
+(let ((m (load-map-file "tests/tmp-nohouses.map")))
+  (check "no table, no house behind the door" nil (cell-special m 0 0))
+  (check "no table, no specials at all" 0
+         (hash-table-count (dungeon-map-specials m)))
+  (multiple-value-bind (walls doors) (map-edge-runs m nil 0 0 5 3)
+    (declare (ignore walls))
+    ;; D D D - D over the north block, D - D D D over the south: two
+    ;; door runs a row
+    (check "no table, the doors stay their own runs" 4 (length doors))))
+
+;; the table is checked at the door
+(let ((m (parse-map *art* :name "bad")))
+  (check-error "zone :houses must be a list of entries"
+    (%apply-map-form m '(zone :houses "A House") "bad"))
+  (check-error "zone :houses rejects a bare string entry"
+    (%apply-map-form m '(zone :houses ("A House")) "bad"))
+  (check-error "zone :houses rejects an entry without a title"
+    (%apply-map-form m '(zone :houses ((:house))) "bad"))
+  (check-error "zone :houses rejects a dangling key"
+    (%apply-map-form m '(zone :houses (("A House" :facade))) "bad"))
+  (check-error "zone :houses rejects a non-keyword key"
+    (%apply-map-form m '(zone :houses (("A House" "gfx/x.iff" 1))) "bad"))
+  (%apply-map-form m '(zone :houses (("A House"))) "fine")
+  (check "an entry may be a bare title" '(("A House"))
+         (dungeon-map-houses m)))
+
 ;; Opening hours: (location ... :closed BAND-OR-BANDS) keeps the door
 ;; shut through the named day-band(s) — the party is told, and an
 ;; entering step is bounced back onto the street, left facing the shut

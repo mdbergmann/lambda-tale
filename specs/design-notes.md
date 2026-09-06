@@ -180,6 +180,39 @@ metrics of the actual Bard's Tale II text — so the Amiga UI carries
 one type size throughout.  The roster's rows are set solid — one
 glyph box each, no leading — the way a printed roster reads.
 
+## Houses by rule
+
+(Behaviour: [Worlds](../docs/3-worlds.md), "Locations".)
+
+A Bard's Tale city has a front door on every street-facing cell, and
+spelled out per door that is hundreds of `location` ops saying the
+same three things.  Closure's town carried four hundred of them, and
+they were the town's load time: the art is cached in the `.mapc`
+sidecar, but the story forms are read from the text on every load,
+about a second of it on a 68020 for the houses alone, paid on every
+return from the cellar.  So the zone declares the houses once, in a
+`:houses` table, and the table is dealt out over the bare doors when
+the forms are in (`%expand-houses`) — the specials the map spells
+out are then the places that matter.
+
+The table is indexed by **wall style**, not the other way round.
+The view already gives a building mass one style and picks its wall
+pieces by it; a house spelled out per door had to pin that style
+(`:style`) so the facade the party faced matched the wall it walked
+past, and the generator had to know the pack's variant order to do
+it.  Letting the style pick the house removes the coupling: the
+table's order is the pack's variant order, a pin still works, and a
+named house is a title.  The dealt-out ops are shared, one list per
+style, so the houses cost the map a hash entry each — less than the
+parsed forms did.
+
+On the map page a zone with a table draws its doors as walls.  In a
+town where every door is a house front the amber traced every lane on
+both sides and the two things amber is for, the party marker and the
+legend markers, drowned in it.  A dungeon declares no table and keeps
+its amber doors: there a door is the automap's only record of where a
+wall can be passed.
+
 ## Milestones
 
 The engine grew in milestones: M0 the map model, movement, automap

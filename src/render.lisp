@@ -142,17 +142,24 @@ vertical run spans cell rows EY..EY+LEN-1 along edge column EX (the
 boundary left of cell column EX).  Where the two cells sharing an
 edge disagree (one-way walls), the south/east cell's wall wins — the
 same result as drawing every cell's own four walls in row-major
-order, where the later draw lands on top."
+order, where the later draw lands on top.  In a zone with a :HOUSES
+table every door is a house front and says nothing a wall does not,
+so its doors fold into WALL-RUNS — merging with the walls beside them
+— and DOOR-RUNS comes back empty: the map page draws such a town in
+one ink and keeps the amber for the party and the places found."
   (let* ((mw (dungeon-map-width map))
          (walls (dungeon-map-walls map))
          (bits (and knowledge (map-knowledge-bits knowledge)))
+         (fold (not (null (dungeon-map-houses map))))
          (wall-runs '())
          (door-runs '()))
     (labels ((code (x y d)
                ;; cell (X,Y)'s wall byte toward D — 0 (:open) unless
-               ;; KNOWLEDGE has seen it
+               ;; KNOWLEDGE has seen it; a door reads as a wall where
+               ;; doors fold
                (if (or (null bits) (logbitp d (aref bits y x)))
-                   (aref walls (+ d (* 4 (+ (* y mw) x))))
+                   (let ((c (aref walls (+ d (* 4 (+ (* y mw) x))))))
+                     (if (and fold (= c 2)) 1 c))
                    0))
              (edge (near-p x1 y1 d1 far-p x2 y2 d2)
                ;; the edge's wall byte: the near (south/east) cell's
