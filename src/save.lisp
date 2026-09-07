@@ -18,7 +18,13 @@
 
 (in-package :tale)
 
-(defconstant +save-version+ 10)
+(defconstant +save-version+ 11)
+;; v11: the hall left the save.  Heroes waiting at the guild live in
+;; the guild book (guild-book.lisp), one register beside every save;
+;; a save writes only its party, and %RESTORE-GAME takes the hall from
+;; the book.  A pre-v11 save's :roster is folded into the book on load
+;; — the names the book does not know yet join the hall — so nothing
+;; already saved is lost.
 ;; v10: a hero's bank account (:bank, the gold on deposit, and
 ;; :bank-time, the clock minute it was last settled to — see
 ;; BANK-ACCRUE).  A pre-v10 hero has nothing on deposit.
@@ -105,7 +111,9 @@ plus save-restored zones the party has not revisited yet."
     (append (nreverse zones) (game-zone-knowledge game))))
 
 (defun save-game (game path)
-  "Write GAME to PATH as one readable Lisp form.  Saving during combat
+  "Write GAME to PATH as one readable Lisp form, and the guild book
+after it (KEEP-GUILD-BOOK — a save is the moment the book's picture
+of the marching heroes is brought up to date).  Saving during combat
 is not allowed.  Returns PATH."
   (when (game-combat game)
     (error "Cannot save during combat"))
@@ -119,7 +127,6 @@ is not allowed.  Returns PATH."
                      :zones (%zones->alist game)
                      :flags (%flags->alist game)
                      :party (mapcar #'%hero->plist (game-party game))
-                     :roster (mapcar #'%hero->plist (game-roster game))
                      :in-location (and (game-location game) t)
                      :location-entry (and (game-location game)
                                           (location-entry-dir
@@ -129,22 +136,34 @@ is not allowed.  Returns PATH."
             (*print-pretty* nil))
         (prin1 form s)
         (terpri s))))
+  (keep-guild-book game)
   path)
 
 (defun %restore-game (data)
   "Rebuild a GAME from DATA, the body of a save form.  A key an older
 save never wrote is simply absent: GETF falls back to the fresh game's
 slot value, and the hero/effect constructors default the plist keys
-their day did not know."
+their day did not know.  The party is the save's; the hall is the guild
+book's, less any name the party carries (the book's copy of a hero who
+marches waits for the next write)."
   (let* ((map-file (getf data :map-file))
          (map (load-map-file map-file))
-         (game (new-game map
-                         :party (mapcar (lambda (plist)
-                                          (apply #'%make-hero plist))
-                                        (getf data :party))
-                         :roster (mapcar (lambda (plist)
-                                           (apply #'%make-hero plist))
-                                         (getf data :roster)))))
+         (party (mapcar (lambda (plist) (apply #'%make-hero plist))
+                        (getf data :party)))
+         (roster (%hall-beside-party (read-guild-book) party))
+         ;; a pre-v11 save kept its hall in the file: the names neither
+         ;; the party nor the book knows join the hall — and, below,
+         ;; the book, so the fold happens once
+         (strays (%hall-beside-party
+                  (%hall-beside-party
+                   (mapcar (lambda (plist) (apply #'%make-hero plist))
+                           (getf data :roster))
+                   party)
+                  roster))
+         (game (new-game map :party party
+                             :roster (append roster strays))))
+    (when strays
+      (keep-guild-book game))
     (setf (game-x game) (getf data :x (game-x game))
           (game-y game) (getf data :y (game-y game))
           (game-facing game) (getf data :facing (game-facing game))

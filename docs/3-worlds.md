@@ -274,7 +274,9 @@ treated here; a condition this house does not treat walks out
 however much gold is offered.
 
 **The guild** is the Adventurers' Guild of Bard's Tale tradition.
-Heroes not marching wait in the game's **roster**, saved with the game.
+Heroes not marching wait in the game's **roster** — the hall, kept in
+the guild book beside the saves rather than in any one save (see
+[Playing](2-playing.md), "Locations").
 *Create a character* walks race, class, portrait and name, then shows
 the 3d6 roll for keeping or rolling again; *Add a member* moves a
 waiting hero into the party, *Remove a member* sends one back, and

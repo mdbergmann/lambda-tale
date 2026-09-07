@@ -2451,15 +2451,15 @@ combat round owns the keys."
                            (log-message log "Game over.  Press Q.")))
                g))
       (dlog-timed ("new-game + specials")
-        ;; the campaign's two optional boot hooks: DEFAULT-PARTY
-        ;; marches from the first step, DEFAULT-ROSTER waits at the
-        ;; guild (a campaign that starts at its guild defines only the
-        ;; roster and lets the player form the party there)
-        (setf game (wire (new-game map
-                                   :party (when (fboundp 'default-party)
-                                            (funcall 'default-party))
-                                   :roster (when (fboundp 'default-roster)
-                                             (funcall 'default-roster)))))
+        ;; the campaign's optional DEFAULT-PARTY marches from the
+        ;; first step; the hall is the guild book's, or DEFAULT-ROSTER's
+        ;; on the first boot without a book (OPENING-ROSTER — a
+        ;; campaign that starts at its guild defines only the roster
+        ;; and lets the player form the party there)
+        (setf game (wire (let ((party (when (fboundp 'default-party)
+                                        (funcall 'default-party))))
+                           (new-game map :party party
+                                         :roster (opening-roster party)))))
         (trigger-special game))
       (%with-game-font
        (lambda (font)

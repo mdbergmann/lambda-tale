@@ -307,8 +307,15 @@ sold or thrown away, and reads on the pack page's own quest page.
   doorstep, for the heroes waiting at the guild as much as for the
   party.  The deposit reads on the character sheet under the purse.
 - **The guild** is where characters are made and parties formed.
-  Heroes not marching wait in the roster, which is saved with the
-  game.  Creating a character walks race, class, portrait where the
+  Heroes not marching wait in the hall, and the guild keeps a **book**
+  of everyone it knows — `saves/guild.book`, beside the saves —
+  written whenever the hall changes, whenever the party steps out of
+  the guild, and with every save.  A game opens its hall from the
+  book: a character made at the desk is kept without a game ever
+  being saved, a struck name stays struck, and the campaign's opening
+  heroes are written into the book the first time the game boots
+  without one.  Loading a save takes the party from the save and the
+  hall from the book.  Creating a character walks race, class, portrait where the
   class carries two, and a typed name — letters, digits, spaces, `-`
   and `_`, up to twelve — then shows the 3d6 roll for keeping or
   rolling again; the fresh hero signs on with the purse the campaign
@@ -328,5 +335,6 @@ slots exist so every slot stays reachable by its digit.  Saving is
 refused during combat.  A save is a single readable Lisp form carrying
 the whole world: the current zone and position, the game clock,
 active effects, every visited zone's automap knowledge, story flags,
-the party with packs, equipment and ailments, and the roster waiting
-at the guild.
+the party with packs, equipment and ailments.  The hall waiting at the
+guild is not in the save: it lives in the guild book, one register
+shared by every save (see "Locations" above).

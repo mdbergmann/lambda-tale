@@ -253,6 +253,9 @@
    #:combat-message-delay #:adjust-combat-speed
    ;; save games
    #:save-game #:load-game
+   ;; the guild book (the heroes' register beside the saves)
+   #:guild-book-path #:write-guild-book #:keep-guild-book
+   #:read-guild-book #:opening-roster
    ;; named saves (the save/load slot menu)
    #:*save-dir* #:slot-path #:ensure-save-dir #:save-slots
    #:make-save-menu #:save-menu-mode #:save-menu-entry

@@ -49,7 +49,10 @@ The front-ends look for two functions when a fresh game starts, and
 call whichever the campaign defines:
 
 - **`default-party`** returns the heroes marching at boot.
-- **`default-roster`** returns the heroes waiting at the guild.  A
+- **`default-roster`** returns the heroes waiting at the guild the
+  first time the game boots without a guild book; they are written
+  into the book then, and every later boot opens the hall from the
+  book instead (see [Playing](2-playing.md), "Locations").  A
   campaign that starts at its guild defines this one, puts a `:guild`
   location on the map's start cell, and the boot walks straight into
   the guild menu; the guild will not send an empty party out.

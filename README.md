@@ -122,6 +122,7 @@ src/spells.lisp         spell types, spell points, casting + the cast menu
 src/songs.lisp          bard songs, tunes, the sing menu
 src/save.lisp           save games (readable Lisp data, never evaluated)
 src/save-menu.lisp      named saves: the saves/ dir + the slot picker
+src/guild-book.lisp     the guild book: the heroes' register beside the saves
 src/keys.lisp           key normalization and the Amiga menu strip
 src/help.lisp           the help page, the quit box, the magic-at-work page
 src/microfont.lisp      the display faces the Amiga pages set

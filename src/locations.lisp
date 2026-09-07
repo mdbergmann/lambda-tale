@@ -1290,6 +1290,10 @@ party leaves the location, else NIL."
 ;;; Heroes not marching wait in the game's ROSTER (see game.lisp):
 ;;; Create rolls a new one onto it, Add moves one into the party,
 ;;; Remove sends one back to the hall, Delete strikes a name for good.
+;;; Each of those, and the party's step out of the door, writes the
+;;; guild book (KEEP-GUILD-BOOK, guild-book.lisp) — the register the
+;;; hall is opened from at boot, so the desk's work outlives the game
+;;; whether or not it is ever saved.
 ;;; The main page also offers the save/load picker — the model cannot
 ;;; open a front-end page itself, so GUILD-ACT returns the instruction
 ;;; (:SAVES :SAVE) or (:SAVES :LOAD) and the front-end opens its
@@ -1545,7 +1549,11 @@ page of its own for a beat (see NOTICE-LINES)."
            ((#\l #\L) (list :saves :load))
            ((#\Escape #\q #\Q)
             (if (game-party game)
-                (progn (leave-location game) :left)
+                ;; the party signs out: the book learns what the
+                ;; road did to the heroes who came back through it
+                (progn (keep-guild-book game)
+                       (leave-location game)
+                       :left)
                 ;; too wide a sentence for the note row (the menu
                 ;; would reflow around its wrap) — its own page
                 (list :notice "The guild sends no one out alone.")))
@@ -1558,6 +1566,7 @@ page of its own for a beat (see NOTICE-LINES)."
                   (when (and hero (join-party game hero))
                     (setf (game-roster game)
                           (remove hero (game-roster game) :count 1))
+                    (keep-guild-book game)
                     (unless (game-roster game)
                       (to :main))))
                 nil)
@@ -1570,6 +1579,7 @@ page of its own for a beat (see NOTICE-LINES)."
                     (setf (game-roster game)
                           (append (game-roster game) (list hero)))
                     (say game "~A stays at the guild." (hero-name hero))
+                    (keep-guild-book game)
                     (unless (game-party game)
                       (to :main))))
                 nil)
@@ -1594,7 +1604,8 @@ page of its own for a beat (see NOTICE-LINES)."
                     (remove hero (game-roster game) :count 1)
                     (guild-view-pending view) nil)
               (say game "~A's name is struck from the roster."
-                   (hero-name hero)))
+                   (hero-name hero))
+              (keep-guild-book game))
             (to (if (game-roster game) :delete :main)))
            ((#\n #\N #\Escape)
             (setf (guild-view-pending view) nil)
@@ -1675,7 +1686,8 @@ page of its own for a beat (see NOTICE-LINES)."
                   (setf (game-roster game)
                         (append (game-roster game) (list hero))
                         (guild-view-rolled view) nil)
-                  (say game "~A signs the guild roster." (hero-name hero)))
+                  (say game "~A signs the guild roster." (hero-name hero))
+                  (keep-guild-book game))
                 (to :main))
                ((member char '(#\r #\R))
                 (%guild-roll game view)

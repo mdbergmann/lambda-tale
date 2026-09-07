@@ -9,6 +9,14 @@
 
 (in-package :tale)
 
+;; Every save the suite writes, and the guild book the desk and every
+;; save write beside them, land in the scratch save dir — the engine
+;; dir's own saves/ is never touched.  The book starts over each run:
+;; the desk's tests below leave names in it.
+(setf *save-dir* "tests/tmp-saves/")
+(when (probe-file (guild-book-path))
+  (delete-file (guild-book-path)))
+
 ;;; ---------------------------------------------------------------------
 ;;; Tiny test harness
 
@@ -7078,8 +7086,15 @@ height" d)
     (check "a back-step re-enters the guild" :door (move-party g :back))
     (check-true "re-entry is modal again" (game-location g))))
 
-;; Save games carry the roster (v9) and the location the party stood
-;; inside: a game saved at the guild's desk wakes at the guild's desk.
+;; A save carries the location the party stood inside — a game saved
+;; at the guild's desk wakes at the guild's desk — and, since v11,
+;; only its party: the hall comes back from the guild book the save
+;; wrote beside itself (the book's own tests follow below).
+(defun %fresh-guild-book ()
+  "Start the guild book over: no book on disk."
+  (when (probe-file (guild-book-path))
+    (delete-file (guild-book-path))))
+(%fresh-guild-book)
 (let* ((m (load-map-file "tests/tmp-guild.map"))
        (march (%combat-hero "March"))
        (hall (%combat-hero "Hall"))
@@ -7087,7 +7102,7 @@ height" d)
   (trigger-special g)
   (save-game g "tests/tmp-guild.sav")
   (let ((loaded (load-game "tests/tmp-guild.sav")))
-    (check "the roster survives the save" '("Hall")
+    (check "the hall survives the save, through the book" '("Hall")
            (mapcar #'hero-name (game-roster loaded)))
     (check "the party survives beside it" '("March")
            (mapcar #'hero-name (game-party loaded)))
@@ -7103,8 +7118,10 @@ height" d)
              (list (game-x loaded) (game-y loaded))))))
 (delete-file "tests/tmp-guild.sav")
 
-;; A pre-v9 save has no roster and no location keys: an empty hall,
-;; a party on the street — GETF's defaults, nothing more.
+;; A pre-v9 save has no roster and no location keys: an empty hall
+;; (no book either), a party on the street — GETF's defaults, nothing
+;; more, and nothing to fold into a book.
+(%fresh-guild-book)
 (with-open-file (s "tests/tmp-guild-v8.sav" :direction :output
                    :if-exists :supersede)
   (let ((*package* (find-package :tale)))
@@ -7117,8 +7134,179 @@ height" d)
   (check "a v8 save loads with an empty hall" nil (game-roster loaded))
   (check "and its party intact" '("Old")
          (mapcar #'hero-name (game-party loaded)))
-  (check "and stays on the street" nil (game-location loaded)))
+  (check "and stays on the street" nil (game-location loaded))
+  (check "and leaves no book behind" nil (probe-file (guild-book-path))))
 (delete-file "tests/tmp-guild-v8.sav")
+
+;; The guild book (guild-book.lisp): the heroes' register beside the
+;; saves.  The desk writes it at every change of the hall and when the
+;; party steps out — party first, hall after — and a refused write is
+;; told to the log, not signalled.
+(%fresh-guild-book)
+(check "no book reads as none" '(nil nil)
+       (multiple-value-list (read-guild-book)))
+(check "the book lives in the save dir" "tests/tmp-saves/guild.book"
+       (guild-book-path))
+(let* ((m (load-map-file "tests/tmp-guild.map"))
+       (march (%combat-hero "March"))
+       (hall (%combat-hero "Hall"))
+       (g (new-game m :party (list march) :roster (list hall)))
+       (msgs (watch-messages g)))
+  (flet ((book () (mapcar #'hero-name (read-guild-book))))
+    (trigger-special g)
+    (check "walking in writes nothing" nil (probe-file (guild-book-path)))
+    (let ((v (make-location-view g)))
+      (guild-act g v #\a)
+      (guild-act g v #\1)
+      (check "adding a member writes the book, party first"
+             '("March" "Hall") (book))
+      (check-true "a written book says it is there"
+                  (nth-value 1 (read-guild-book)))
+      (guild-act g v #\r)
+      (guild-act g v #\1)
+      (check "removing a member writes it again, in the new order"
+             '("Hall" "March") (book))
+      (guild-act g v #\Escape)          ; Remove stays up while anyone marches
+      ;; the creation walk's Keep writes the new name in
+      (guild-act g v #\c)
+      (guild-act g v (digit-char (1+ (position :g-folk (races)))))
+      (guild-act g v #\2)
+      (guild-act g v #\N)
+      (guild-act g v #\e)
+      (guild-act g v #\w)
+      (with-rng () (guild-act g v #\Return))
+      (guild-act g v #\k)
+      (check "keeping a fresh character writes it in"
+             '("Hall" "March" "New") (book))
+      ;; a struck name leaves the book
+      (guild-act g v #\d)
+      (guild-act g v #\2)
+      (guild-act g v #\y)
+      (check "striking a name writes it out" '("Hall" "March") (book))
+      (guild-act g v #\Escape)          ; Delete stays up while anyone waits
+      ;; stepping out writes what the road did to the marchers: the
+      ;; book's Hall learns the xp set after the last desk write
+      (setf (hero-xp hall) 77)
+      (check "the party steps out" :left (guild-act g v #\Escape))
+      (check "leaving writes the marchers' state" 77
+             (hero-xp (find "Hall" (read-guild-book)
+                            :key #'hero-name :test #'string=)))
+      ;; a disk that refuses: the log hears of it, nothing signals
+      (let ((*save-dir* "tests/tmp-guild.map/"))   ; a file, not a dir
+        (check "a refused write returns nil" nil (keep-guild-book g))
+        (check-true "and is told to the log"
+                    (find-if (lambda (s)
+                               (search "guild's book could not be written"
+                                       s))
+                             (funcall msgs)))))))
+
+;; A save writes only its party, and the book beside it; loading takes
+;; the party from the save and the hall from the book — a name in both
+;; marches at the save's state, and loading writes no book.
+(%fresh-guild-book)
+(let* ((m (load-map-file "tests/tmp-guild.map"))
+       (march (%combat-hero "March"))
+       (hall (%combat-hero "Hall"))
+       (g (new-game m :party (list march) :roster (list hall))))
+  (setf (hero-xp march) 5)
+  (save-game g "tests/tmp-guild.sav")
+  (let ((form (with-open-file (s "tests/tmp-guild.sav")
+                (let ((*package* (find-package :tale)))
+                  (read s)))))
+    (check "the save is version 11" 11 (second form))
+    (check "and carries no hall" nil (member :roster (cddr form))))
+  (check "the save wrote the book, party first" '("March" "Hall")
+         (mapcar #'hero-name (read-guild-book)))
+  ;; the hall moves on without the save: a newer March in the book and
+  ;; a stranger beside him
+  (setf (hero-xp march) 9)
+  (write-guild-book (list march hall (%combat-hero "Stranger")))
+  (let ((loaded (load-game "tests/tmp-guild.sav")))
+    (check "the party is the save's" '("March")
+           (mapcar #'hero-name (game-party loaded)))
+    (check "at the save's state, not the book's" 5
+           (hero-xp (first (game-party loaded))))
+    (check "the hall is the book's, less the marching name"
+           '("Hall" "Stranger")
+           (mapcar #'hero-name (game-roster loaded)))
+    (check "loading writes no book" 9
+           (hero-xp (find "March" (read-guild-book)
+                          :key #'hero-name :test #'string=)))))
+(delete-file "tests/tmp-guild.sav")
+
+;; A pre-v11 save kept its hall in the file: on load, the names neither
+;; the party nor the book knows join the hall — and the book, once.
+(%fresh-guild-book)
+(write-guild-book (list (%combat-hero "Hall")))
+(with-open-file (s "tests/tmp-guild-v10.sav" :direction :output
+                   :if-exists :supersede)
+  (let ((*package* (find-package :tale)))
+    (prin1 '(:lambda-tale-save 10 :map-file "tests/tmp-guild.map"
+             :x 1 :y 0 :facing 1 :time 480
+             :party ((:name "Old" :class :tester))
+             :roster ((:name "Hall" :class :tester)
+                      (:name "Kept" :class :tester)
+                      (:name "Old" :class :tester)))
+           s)
+    (terpri s)))
+(let ((loaded (load-game "tests/tmp-guild-v10.sav")))
+  (check "the old hall's unknown names join the hall" '("Hall" "Kept")
+         (mapcar #'hero-name (game-roster loaded)))
+  (check "and the book, party first" '("Old" "Hall" "Kept")
+         (mapcar #'hero-name (read-guild-book))))
+(delete-file "tests/tmp-guild-v10.sav")
+
+;; The reader refuses what is no book, or a newer build's; two entries
+;; under one name are one hero, the earlier.
+(with-open-file (s (guild-book-path) :direction :output
+                   :if-exists :supersede)
+  (prin1 '(:lambda-tale-save 11 :party ()) s)
+  (terpri s))
+(check-error "a save file is no guild book" (read-guild-book))
+(with-open-file (s (guild-book-path) :direction :output
+                   :if-exists :supersede)
+  (prin1 '(:lambda-tale-guild-book 99 :heroes ()) s)
+  (terpri s))
+(check-error "a newer build's book is refused" (read-guild-book))
+(with-open-file (s (guild-book-path) :direction :output
+                   :if-exists :supersede)
+  (prin1 '(:lambda-tale-guild-book 11
+           :heroes ((:name "Twin" :class :tester :xp 1)
+                    (:name "twin" :class :tester :xp 2)))
+         s)
+  (terpri s))
+(check "two entries under one name read as the earlier" '(1)
+       (mapcar #'hero-xp (read-guild-book)))
+
+;; OPENING-ROSTER: the hall a fresh game opens with.  No book and no
+;; DEFAULT-ROSTER hook is an empty hall and still no book; the hook's
+;; heroes are the book's first page, read back on every later boot;
+;; a name marching from boot is not also in the hall.
+(%fresh-guild-book)
+(check "no book, no hook: an empty hall" nil (opening-roster))
+(check "and no book written" nil (probe-file (guild-book-path)))
+(setf (fdefinition 'default-roster)
+      (lambda () (list (%combat-hero "Opener") (%combat-hero "Second"))))
+(unwind-protect
+     (progn
+       (check "the first boot takes the hook's heroes"
+              '("Opener" "Second") (mapcar #'hero-name (opening-roster)))
+       (check "and writes them down" '("Opener" "Second")
+              (mapcar #'hero-name (read-guild-book)))
+       (setf (fdefinition 'default-roster)
+             (lambda () (list (%combat-hero "Other"))))
+       (check "the next boot opens the hall from the book, not the hook"
+              '("Opener" "Second") (mapcar #'hero-name (opening-roster)))
+       (check "a name marching at boot is not in the hall" '("Second")
+              (mapcar #'hero-name
+                      (opening-roster (list (%combat-hero "opener")))))
+       (%fresh-guild-book)
+       (check "no book: the hook's hall beside the marching party" nil
+              (opening-roster (list (%combat-hero "Other"))))
+       (check "and the first page holds the marchers too" '("Other")
+              (mapcar #'hero-name (read-guild-book))))
+  (fmakunbound 'default-roster))
+(%fresh-guild-book)
 (delete-file "tests/tmp-guild.map")
 
 ;;; ---------------------------------------------------------------------
@@ -11752,7 +11940,8 @@ height" d)
 ;;; Named saves: the save/load slot menu (src/save-menu.lisp)
 
 (check "slot-path names saves/NAME.sav" "saves/alpha.sav"
-       (slot-path "alpha"))
+       (let ((*save-dir* "saves/"))   ; the default, under the suite's redirect
+         (slot-path "alpha")))
 (check-true "slot names allow letters, digits, - and _"
             (every #'slot-name-char-p "Alpha-2_b"))
 (check-true "slot names refuse path characters"

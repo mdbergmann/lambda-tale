@@ -127,7 +127,7 @@ to `NIL` for the portable chunky path.
 | `*victory-linger*` | 3 | seconds the victory page stays before play resumes |
 | `*notice-linger*` | 3 | seconds a location's one-line notice stays before its menu returns |
 | `*message-ttl*` | 60 | seconds a log line lingers on the message board |
-| `*save-dir*` | `"saves/"` | where named saves live, relative to the game |
+| `*save-dir*` | `"saves/"` | where named saves and the guild book live, relative to the game |
 | `*default-sky*`, `*default-ground*` | | the noon colours of a zone that declares none |
 | `*art-sampler*` | `:box` | how the pack generator's piece-level entry points sample a painting |
 | `*gfx-cache-packs*`, `*gfx-cache-min-free*` | `:auto`, 1 MB | the pack cache, above |

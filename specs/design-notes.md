@@ -161,6 +161,35 @@ gives and a deposit too small to earn a coin a day earns nothing —
 the remainder minutes carry forward, so leaving an hour before
 midnight costs no day.
 
+## The guild book
+
+(Behaviour: [Playing](../docs/2-playing.md), "Locations" and "Saving".)
+
+A named save is a photograph of one game; the characters are the
+player's across every game, the way Bard's Tale kept them on a
+character disk apart from any party.  So the hall lives in a register
+of its own, `saves/guild.book` (`src/guild-book.lisp`), and a save
+writes only its party.  Of the alternatives, heroes kept *only* in
+the book with saves naming their marchers would keep one copy of each
+hero current, but loading an older save would no longer roll its
+heroes back with its world, and quest items and story flags would
+drift apart; a book of the waiting heroes only goes stale the other
+way — an empty hall for a new game while everyone is out with some
+save.
+
+The book is written at every change of the hall (all of which happen
+at the desk), when the party steps out of the guild (Bard's Tale
+wrote the party to disk on the way out), and with every save — so a
+hero out adventuring stands in the book as the last save saw them,
+which is as fresh as anything unsaved can be.  Loading takes the
+party from the save and the hall from the book; a name in both
+marches, and the book's copy stands aside until the next write.  That
+is the character-disk clone, left deliberately: preventing it costs a
+marching flag and a question at the desk, and it only arises from
+loading an older save over a hall that has moved on.  The campaign's
+opening heroes are the book's first page, rolled once — striking one
+is final, which is what a register means.
+
 ## The figure core is fixed
 
 (Behaviour: [Art and sound](../docs/5-art-and-sound.md), "Figures".)
