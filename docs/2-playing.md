@@ -73,7 +73,7 @@ loses its blank lines first, so the last row always stays on the page.
 | `n` | next page: the stat block, the pack page, a caster's or singer's spells/songs page, back around |
 | `p` | pool the party's gold onto this hero |
 | `t` | trade gold to another hero: a digit picks who receives, then the sum is typed — digits, Backspace, Return |
-| `o` | marching order: a digit names this hero's new slot and the others close ranks |
+| `o` | marching order: a digit names this hero's new slot and the others close ranks; `u`/`d` (or the Up/Down rows) step the hero a slot at a time until `Esc` |
 | `l` | take a banked level, one per press; each rise reports the new level, the stat gain and the spells learned on a page of its own |
 | `c` | change class, offered only where the ladder allows it |
 | `Esc` | back |

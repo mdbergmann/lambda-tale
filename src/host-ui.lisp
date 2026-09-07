@@ -18,7 +18,8 @@
 ;;;   on/off, class-unfit items are marked; p=hand an item to another
 ;;;   party member — 1-9 the item, then 1-7 who receives it)
 ;;;   p=pool the party's gold onto the hero
-;;;   o=marching order (a digit moves the hero to that slot)
+;;;   o=marching order (a digit moves the hero to that slot, u/d a
+;;;     slot up or down at a time, Esc ends the pick)
 ;;;   l=take a banked level (the roster's ^ marker)
 ;;;   c=change class (a digit takes that art; offered only when one
 ;;;     will have the hero)  Esc=back
@@ -503,18 +504,18 @@ engine has no default world; the game names its starting map."
                           ((:done :cancelled) (setf trade nil)))
                         nil)))
                  (ordering
-                  ;; the marching-order pick: a digit is the hero's new
-                  ;; slot, the sheet follows them there; Esc cancels
-                  (let ((digit (digit-char-p c)))
-                    (cond ((and digit
-                                (<= 1 digit (length (game-party game))))
-                           (when (move-hero game sheet-hero (1- digit))
-                             (setf sheet-hero (1- digit)))
-                           (setf ordering nil)
-                           nil)
-                          ((eql c #\Escape) (setf ordering nil) nil)
-                          ((member c '(#\q #\Q)) :quit)
-                          (t nil))))
+                  ;; the marching-order pick: the shared act moves the
+                  ;; hero (a digit names the slot and answers the pick,
+                  ;; u/d step them a slot and keep it open, Esc closes
+                  ;; it) and the sheet follows them — Q still quits
+                  (if (member c '(#\q #\Q))
+                      :quit
+                      (multiple-value-bind (slot status)
+                          (order-act game sheet-hero c)
+                        (setf sheet-hero slot)
+                        (when (eq status :done)
+                          (setf ordering nil))
+                        nil)))
                  (changing
                   ;; the class pick: a digit takes that art off the
                   ;; offered list; Esc cancels.  The list is read fresh,

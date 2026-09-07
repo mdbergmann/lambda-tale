@@ -3380,30 +3380,29 @@ means the player asked to leave (ACT confirms it)."
                                             (redraw))
                                           nil)
                                          (ordering
-                                          ;; the marching-order pick: a
-                                          ;; digit (key or roster click)
-                                          ;; is the hero's new slot and
+                                          ;; the marching-order pick:
+                                          ;; the shared act moves the
+                                          ;; hero (a digit — key or
+                                          ;; roster click — names the
+                                          ;; slot and answers the pick,
+                                          ;; u/d or the Up/Down rows
+                                          ;; step them a slot and keep
+                                          ;; it open, Esc closes it) and
                                           ;; the sheet follows them
-                                          ;; there; Esc cancels
-                                          (cond ((eql c :esc)
-                                                 (setf ordering nil)
-                                                 (redraw))
-                                                ((and (characterp c)
-                                                      (digit-char-p c)
-                                                      (<= 1
-                                                          (digit-char-p c)
-                                                          (length
-                                                           (game-party
-                                                            game))))
-                                                 (when (move-hero
-                                                        game sheet-hero
-                                                        (1- (digit-char-p
-                                                             c)))
-                                                   (setf sheet-hero
-                                                         (1- (digit-char-p
-                                                              c))))
-                                                 (setf ordering nil)
-                                                 (redraw)))
+                                          (let ((key (if (eq c :esc)
+                                                         #\Escape
+                                                         c)))
+                                            (when (characterp key)
+                                              (multiple-value-bind
+                                                    (slot status)
+                                                  (order-act game
+                                                             sheet-hero
+                                                             key)
+                                                (setf sheet-hero slot)
+                                                (when (eq status :done)
+                                                  (setf ordering nil))
+                                                (when status
+                                                  (redraw)))))
                                           nil)
                                          (changing
                                           ;; the class pick: a digit

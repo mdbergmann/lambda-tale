@@ -134,7 +134,7 @@
    #:hero-magic-p #:make-magic-view #:magic-view-hero
    #:magic-view-pending #:magic-view-refusal #:magic-view-top
    #:magic-entries #:magic-lines #:magic-act
-   #:+party-limit+ #:party-full-p #:join-party #:move-hero
+   #:+party-limit+ #:party-full-p #:join-party #:move-hero #:order-act
    #:damage-hero #:heal-hero #:stat-bonus #:stat-gift #:saving-throw
    #:award-xp #:xp-for-level
    ;; the experience ladder is the campaign's — the engine keeps the

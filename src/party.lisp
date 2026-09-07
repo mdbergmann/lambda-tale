@@ -602,8 +602,9 @@ The page is the first stop of the sheet carousel: the closing NEXT
 row (MENU-NEXT-OPTION, 'n' or a click) turns to the hero's pack page,
 from there to a caster's or singer's spells/songs page, and from the
 last page back here.  ORDERING true is the marching-order pick ('o'):
-the hints give way to the where-to prompt, a digit there moves the
-hero (MOVE-HERO) and Esc cancels.  CHANGING true is the class pick
+the hints give way to the where-to prompt and its Up/Down rows — a
+digit there moves the hero to that slot, u/d a slot at a time
+\(ORDER-ACT) and Esc closes the pick.  CHANGING true is the class pick
 ('c'), the same shape: the hints give way to the arts open to the hero
 (HERO-CLASS-CHANGE-TARGETS, numbered), a digit there takes that one
 (CHANGE-CLASS) and Esc cancels."
@@ -622,9 +623,17 @@ hero (MOVE-HERO) and Esc cancels.  CHANGING true is the class pick
      ;; the help screen carries those.  The pack lost its row to the
      ;; carousel: NEXT (below) is the way there now.
      (cond
+       ;; the where-to prompt, then the step rows: a digit names the
+       ;; slot outright (the roster pane numbers them — common
+       ;; knowledge), the Up/Down rows step the hero a slot at a time
+       ;; and leave the pick open for the next step (ORDER-ACT)
        ((and hero ordering)
         (list ""
-              (format nil "Move ~A where?" (hero-name hero))))
+              (format nil "Move ~A where?" (hero-name hero))
+              ""
+              (menu-option #\u "Up")
+              ""
+              (menu-option #\d "Down")))
        ;; the arts open to the hero, numbered — the pick list IS the
        ;; prompt, since a class change is not a thing to do by guesswork
        ((and hero changing)
@@ -886,6 +895,31 @@ NIL.  The character sheet offers it on 'o'."
         (say game "~A now marches in position ~D."
              (hero-name hero) (1+ to))
         t))))
+
+(defun order-act (game index char)
+  "Apply key CHAR to the marching-order pick (the character sheet's
+'o') for the hero in roster slot INDEX (0-based).  A digit names the
+hero's new slot outright — MOVE-HERO, the others closing ranks — and
+answers the pick; u and d step the hero one slot up (toward the
+front) or down (toward the back) and leave the pick open for the next
+step; Esc closes it.  Returns the slot the hero stands in afterwards
+\(the sheet follows them there) and, as a second value, :DONE when the
+pick closes, :MOVED when a step moved the hero and the pick stays
+open, NIL when CHAR meant nothing here — a digit past the party's
+end, a step off either end of the line, any other key.  Shared by
+both front-ends, so the pick reads the same keys everywhere."
+  (let ((n (length (game-party game)))
+        (digit (digit-char-p char))
+        (lc (char-downcase char)))
+    (cond ((and digit (<= 1 digit n))
+           (move-hero game index (1- digit))
+           (values (1- digit) :done))
+          ((eql char #\Escape) (values index :done))
+          ((and (eql lc #\u) (move-hero game index (1- index)))
+           (values (1- index) :moved))
+          ((and (eql lc #\d) (move-hero game index (1+ index)))
+           (values (1+ index) :moved))
+          (t (values index nil)))))
 
 (defun pool-gold (game hero)
   "Pool the party's gold onto HERO, Bard's Tale style: every other

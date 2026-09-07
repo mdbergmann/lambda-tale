@@ -3147,9 +3147,10 @@ height" d)
          (menu-next-option))
   ;; ORDERING true is the marching-order pick: the hints give way to
   ;; the where-to prompt
-  (check "ordering sheet asks where to move the hero"
-         '("" "Move B where?")
-         (last (hero-sheet-lines g 1 0 t) 2))
+  (check "ordering sheet asks where to move the hero, Up/Down rows under it"
+         (list "" "Move B where?" ""
+               (menu-option #\u "Up") "" (menu-option #\d "Down"))
+         (last (hero-sheet-lines g 1 0 t) 6))
   ;; a banked level puts the rise on the sheet — 'l' heads the keys,
   ;; and only while one is actually due
   (setf (hero-xp (second (game-party g))) 100)
@@ -3458,6 +3459,47 @@ height" d)
   (check "an out-of-range source slot is refused" nil (move-hero g -1 0))
   (check "refusals leave the order alone" '("D" "B" "C" "A")
          (mapcar #'hero-name (game-party g))))
+
+;; The sheet's marching-order pick, shared by both front-ends
+;; (ORDER-ACT): a digit names the slot and answers the pick, u/d step
+;; the hero a slot at a time and keep it open, Esc closes it — and the
+;; slot handed back is where the hero now stands, so the sheet follows.
+(let* ((m (parse-map *art* :name "test"))
+       (heroes (with-rng () (list (make-hero "A" :tester)
+                                  (make-hero "B" :tester)
+                                  (make-hero "C" :tester)
+                                  (make-hero "D" :tester))))
+       (g (new-game m :party heroes)))
+  (flet ((order (index char)
+           (multiple-value-list (order-act g index char)))
+         (names () (mapcar #'hero-name (game-party g))))
+    ;; d steps the hero one slot back, the pick stays open
+    (check "d steps the hero a slot down" '(1 :moved) (order 0 #\d))
+    (check "the others close ranks around the step" '("B" "A" "C" "D")
+           (names))
+    (check "D steps too (case-blind)" '(2 :moved) (order 1 #\D))
+    (check "two steps down" '("B" "C" "A" "D") (names))
+    ;; u steps forward
+    (check "u steps the hero a slot up" '(1 :moved) (order 2 #\u))
+    (check "and back up the line" '("B" "A" "C" "D") (names))
+    ;; the ends of the line: a step off them is nothing
+    (check "u at the front is nothing" '(0 nil) (order 0 #\u))
+    (check "d at the back is nothing" '(3 nil) (order 3 #\d))
+    (check "the ends leave the order alone" '("B" "A" "C" "D") (names))
+    ;; a digit names the slot outright and answers the pick
+    (check "a digit answers the pick" '(3 :done) (order 0 #\4))
+    (check "the hero stands in the named slot" '("A" "C" "D" "B")
+           (names))
+    (check "the hero's own slot answers without a move" '(1 :done)
+           (order 1 #\2))
+    (check "a digit past the party is nothing" '(1 nil) (order 1 #\5))
+    (check "0 is no slot" '(1 nil) (order 1 #\0))
+    (check "any other key is nothing" '(1 nil) (order 1 #\x))
+    (check "the pick's refusals leave the order alone" '("A" "C" "D" "B")
+           (names))
+    ;; Esc closes the pick where the hero stands
+    (check "Esc closes the pick" '(2 :done) (order 2 #\Escape))
+    (check "Esc moves nobody" '("A" "C" "D" "B") (names))))
 
 (let* ((m (parse-map *art* :name "test"))
        (h (with-rng () (make-hero "A" :tester)))  ; 3 max hp
@@ -13780,6 +13822,8 @@ ground-pen fill" pname)
               (find-if (lambda (s) (search "next page" s)) lines))
   (check-true "help mentions the marching order"
               (find-if (lambda (s) (search "marching order" s)) lines))
+  (check-true "help says a slot digit or a u/d step answers it"
+              (find-if (lambda (s) (search "u/d a step" s)) lines))
   (check-true "help mentions taking a level"
               (find-if (lambda (s) (search "take a level" s)) lines))
   (check-true "help says quitting asks first"
