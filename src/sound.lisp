@@ -164,8 +164,8 @@ not a well-formed one-octave 8SVX."
 ;;; ---------------------------------------------------------------------
 ;;; The cue vocabulary — the names a sound pack may ship, each a
 ;;; NAME.8svx in the zone's (ZONE :SFX DIR) directory.  A pack ships
-;;; any subset; missing cues are silent.  HIT.8svx doubles as the
-;;; pack's probe file (see ZONE-SFX-DIR) — every pack should carry it.
+;;; any subset; missing cues are silent, and any one cue it does ship
+;;; serves as the pack's probe file (see ZONE-SFX-DIR).
 
 (defparameter *sound-names*
   '(hit        ; the party lands a blow
@@ -239,16 +239,28 @@ next to the message log.  Returns GAME."
 ;;; ---------------------------------------------------------------------
 ;;; Sound packs
 
+(defun %cue-file (dir name)
+  "The file cue NAME (a *SOUND-NAMES* symbol) lives in under DIR:
+DIR/name.8svx."
+  (concatenate 'string dir (string-downcase (symbol-name name)) ".8svx"))
+
+(defun %sound-pack-present-p (dir)
+  "Does DIR hold a sound pack — some *SOUND-NAMES* cue's NAME.8svx?  A
+pack ships whatever subset of the vocabulary it likes, so no single
+cue can be the probe; the first one found is."
+  (some (lambda (name) (probe-file (%cue-file dir name))) *sound-names*))
+
 (defun zone-sfx-dir (game)
   "The current zone's declared sound pack, or NIL: the map's
 (ZONE :SFX DIR), resolved like ZONE-GFX-DIR — relative to the map
 file's directory when the pack lives there, else relative to the game
-directory.  The probe is the hit.8svx every pack should hold."
+directory.  The probe is any cue file the pack ships (a pack may be
+any subset of *SOUND-NAMES*, see %SOUND-PACK-PRESENT-P)."
   (let* ((map (game-map game))
          (sfx (dungeon-map-sfx map)))
     (when sfx
       (let ((local (%resolve-map-path (dungeon-map-name map) sfx)))
-        (if (probe-file (concatenate 'string local "hit.8svx"))
+        (if (%sound-pack-present-p local)
             local
             sfx)))))
 
@@ -259,8 +271,6 @@ Cues without a file are simply absent — they stay silent."
   (dlog-timed ("sound pack ~A" dir)
     (let ((pack '()))
       (dolist (name *sound-names* (nreverse pack))
-        (let ((file (concatenate 'string dir
-                                 (string-downcase (symbol-name name))
-                                 ".8svx")))
+        (let ((file (%cue-file dir name)))
           (when (probe-file file)
             (push (cons name (read-8svx file)) pack)))))))

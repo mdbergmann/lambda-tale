@@ -320,9 +320,9 @@ beside the tile pack:
 (zone :kind :city :gfx "gfx/" :sfx "sfx/")
 ```
 
-A pack may ship any subset; missing cues stay silent.  `hit.8svx` is
-the pack's probe file, and the directory resolves beside the map file
-first, then relative to the game directory.  On the Amiga the samples
+A pack may ship any subset; missing cues stay silent.  Any cue file
+the pack does ship serves as its probe, and the directory resolves
+beside the map file first, then relative to the game directory.  On the Amiga the samples
 are uploaded to chip RAM once and one `audio.device` channel plays
 them, a new cue cutting the one still sounding; travel swaps sound
 packs exactly like tile packs.  `read-8svx` and `write-8svx`

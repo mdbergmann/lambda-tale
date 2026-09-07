@@ -15869,12 +15869,22 @@ yielding the cues played so far, oldest first."
          (sound-rate (cdr (assoc 'door pack)))))
 (check "an empty dir is an empty pack" '()
        (load-sound-pack "tests/no-such-dir/"))
+
+;; No single cue is the probe: a pack that skips hit.8svx (a game that
+;; keeps its fights quiet) still resolves beside the map on the cue it
+;; does ship, and a directory with no cue at all is no pack.
 (delete-file "tests/tmp-sfx/hit.8svx")
-(delete-file "tests/tmp-sfx/door.8svx")
+(let* ((m (parse-map *art* :name "tests/tmp-here.map"))
+       (g (new-game m :party (list (%combat-hero)))))
+  (setf (dungeon-map-sfx m) "tmp-sfx/")
+  (check "a pack without hit.8svx still probes beside the map"
+         "tests/tmp-sfx/" (zone-sfx-dir g))
+  (delete-file "tests/tmp-sfx/door.8svx")
+  (check "a directory without any cue is no pack: game-relative"
+         "tmp-sfx/" (zone-sfx-dir g)))
 
 ;; The vocabulary itself is engine API — a pack generator iterates it.
 (check "the cue vocabulary" 15 (length *sound-names*))
-(check-true "hit is the pack probe cue" (member 'hit *sound-names*))
 
 ;;; ---------------------------------------------------------------------
 ;;; Summary
