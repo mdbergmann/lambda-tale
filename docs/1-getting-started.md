@@ -1,19 +1,23 @@
 # 1. Getting started
 
 Lambda's Tale is a dungeon-crawler engine in pure Common Lisp.  It
-runs on clamiga, the cl-amiga runtime: on the host for development,
+runs on AmiLisp, the cl-amiga runtime (`amilisp`; clamiga until its
+0.12): on the host for development,
 on AmigaOS for play.  The engine ships no story — a game is a
 directory of maps plus a campaign file — and this chapter takes you
 from a fresh checkout to a world of your own.
 
 ## What you need
 
-A clamiga binary.  Build it in the cl-amiga checkout with `make host`.
-The engine's Makefile looks for it at `../cl-amiga/build/host/clamiga`
+An amilisp binary.  Build it in the cl-amiga checkout with `make host`.
+The engine's Makefile looks for it at `../cl-amiga/build/host/amilisp`
 first — the sibling submodule inside a game repo — and then at
-`../amigasources/cl-amiga/build/host/clamiga`, the development clone;
-`CLAMIGA=/path/to/clamiga` points it anywhere else.  `HEAP` (default
-`16M`) is the heap the targets hand clamiga.
+`../amigasources/cl-amiga/build/host/amilisp` or
+`../../amigasources/cl-amiga/build/host/amilisp`, the development clone
+beside a standalone checkout or beside the game repo;
+`AMILISP=/path/to/amilisp` points it anywhere else (the pre-rename
+`CLAMIGA=` still works).  `HEAP` (default `16M`) is the heap the
+targets hand amilisp.
 
 ## The make targets
 
@@ -31,7 +35,7 @@ The fixture world is a keep with a shop and a tavern, and a dark
 crypt under it.  On the host:
 
 ```
-../cl-amiga/build/host/clamiga --heap 16M --load src/load.lisp \
+../cl-amiga/build/host/amilisp --heap 16M --load src/load.lisp \
     --eval '(tale:play "tests/world/keep.map")'
 ```
 
@@ -42,7 +46,7 @@ ignores animation frames.  [Playing](2-playing.md) lists the keys.
 
 ## On the Amiga
 
-The engine repo is not inside the mounted `CLAmiga:` volume, so mount
+The engine repo is not inside the mounted `AmiLisp:` volume, so mount
 it as a volume of its own when launching FS-UAE from the cl-amiga
 checkout:
 
@@ -60,7 +64,7 @@ an override or wait for it.  Then, in the Amiga shell:
 ```
 cd LambdaTale:
 stack 128000
-CLAmiga:build/amiga/clamiga --heap 8M --non-interactive --load tests/run-tests.lisp
+AmiLisp:build/cross/amilisp --heap 8M --non-interactive --load tests/run-tests.lisp
 ```
 
 `stack 128000` is required — 64K is not enough for the GUI load path.
@@ -68,7 +72,7 @@ On AmigaOS the suite additionally runs GUI smoke tests for both
 display profiles and three unattended autoplay sessions through the
 fixture world.
 
-To play rather than test, load the engine from a clamiga session and
+To play rather than test, load the engine from an amilisp session and
 call the Amiga front-end:
 
 ```lisp

@@ -2466,7 +2466,7 @@ combat round owns the keys."
          (%call-with-game-window
           display
           (lambda (scr win)
-            ;; (%dlog-elapsed-ms 0) = ms since clamiga launch: the
+            ;; (%dlog-elapsed-ms 0) = ms since amilisp launch: the
             ;; internal-time epoch is anchored at process start.
             (dlog "display open [launch+~D ms]" (%dlog-elapsed-ms 0))
             (amiga.gadtools:with-visual-info (vi scr)

@@ -164,7 +164,7 @@ default and free when off.  Game code writes its own lines with
 The log doubles as a launch profiler: the loader logs each source
 file's load time and a `launch -> loaded` summary, and `play-amiga`
 marks `new-game`, `display open` and `first frame up`, each with
-milliseconds since clamiga started.  Together with clamiga's
+milliseconds since amilisp started.  Together with amilisp's
 `--boot-log` one trace shows where every second between launch and
 the first rendered frame goes.
 

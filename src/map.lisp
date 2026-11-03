@@ -490,7 +490,7 @@ DLOG-TIMED."
         (let ((read-ticks 0)
               (apply-ticks 0)
               (worst-ticks 0)
-              (gc0 #+cl-amiga (clamiga::%get-gc-count) #-cl-amiga 0))
+              (gc0 #+amilisp (amilisp::%get-gc-count) #-amilisp 0))
           (loop
             (let* ((t0 (get-internal-real-time))
                    (form (read in nil in))
@@ -507,7 +507,7 @@ DLOG-TIMED."
                 (round (* 1000 read-ticks) internal-time-units-per-second)
                 (round (* 1000 worst-ticks) internal-time-units-per-second)
                 (round (* 1000 apply-ticks) internal-time-units-per-second)
-                (- #+cl-amiga (clamiga::%get-gc-count) #-cl-amiga 0 gc0)))
+                (- #+amilisp (amilisp::%get-gc-count) #-amilisp 0 gc0)))
         (loop
           (let ((form (read in nil in)))
             (when (eq form in)

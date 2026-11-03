@@ -108,7 +108,7 @@ produced, writing them to DST from DST-START; returns the new source
 position.  Signals on truncated or overlong data — a corrupt BODY must
 not silently misalign every following row.
 
-On clamiga the decode is EXT:UNPACK-BYTERUN1, a C builtin: the Lisp
+On amilisp the decode is EXT:UNPACK-BYTERUN1, a C builtin: the Lisp
 loop below costs a VM round-trip per output byte, which made unpacking
 one wall piece take seconds on a 14MHz 68020.  The Lisp loop remains
 as the portable fallback (same contract, pinned by the test suite)."
@@ -287,7 +287,7 @@ background), so the skip alone removes most of the work."
 (defun %copy-rows (dst src count chunk dst-start dst-stride src-start src-stride)
   "Copy COUNT rows of CHUNK bytes each: row I goes from
 SRC[src-start + I*src-stride ...) to DST[dst-start + I*dst-stride ...).
-On clamiga this is EXT:COPY-ROWS, a C builtin — the gather step that
+On amilisp this is EXT:COPY-ROWS, a C builtin — the gather step that
 pulls one plane's rows out of an interleaved BODY in a single call
 instead of one VM round-trip per row.  The REPLACE loop remains as the
 portable fallback (same contract, pinned by the test suite)."

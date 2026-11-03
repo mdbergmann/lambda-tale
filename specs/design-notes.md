@@ -67,7 +67,7 @@ it is just the OR of the planes, folded once and reused both to
 decide whether a piece needs a mask at all and as the chip-RAM mask
 plane.  Location pictures, portraits and effect icons load through
 the same planar recipe.  All the per-byte and per-row work runs at C
-speed on clamiga: the file arrives through the bulk `read-sequence`
+speed on amilisp: the file arrives through the bulk `read-sequence`
 path, the whole `BODY` is decoded in a single `ext:unpack-byterun1`
 call, each plane's rows are gathered out of that interleaved buffer
 with one `ext:copy-rows` call per plane (the pure-CL loops are kept

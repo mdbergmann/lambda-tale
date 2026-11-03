@@ -17,7 +17,7 @@
 ;; Each file's load is timed; the breakdown lands in the engine debug
 ;; log once loading is over (a no-op unless TALE_DEBUG_LOG enabled it).
 ;; With the runtime's internal-time epoch anchored at process start,
-;; the "launch ->" figures are true ms-since-clamiga-launch, so the log
+;; the "launch ->" figures are true ms-since-amilisp-launch, so the log
 ;; also shows what the boot (C init + lib FASLs) cost before us.
 (let ((src (concatenate 'string cl-user::*lambda-tale-engine-root* "src/"))
       (t0 (get-internal-real-time))

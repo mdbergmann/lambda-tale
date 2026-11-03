@@ -1,8 +1,8 @@
 # Lambda's Tale (engine)
 
 A Bard's Tale-style dungeon-crawler **engine** in pure Common Lisp
-for clamiga, the cl-amiga runtime.  It runs on the host clamiga for
-development and on AmigaOS for play, where it draws in an Intuition
+for AmiLisp, the cl-amiga runtime (`amilisp`; clamiga until its 0.12).
+It runs on the host amilisp for development and on AmigaOS for play, where it draws in an Intuition
 window or on a custom screen of its own.
 
 The engine ships no story.  A **game** is a directory of maps plus a
@@ -65,7 +65,7 @@ implemented.
 
 ## Quick start
 
-Build clamiga in the cl-amiga checkout first (`make host` there), then
+Build amilisp in the cl-amiga checkout first (`make host` there), then
 from this directory:
 
 ```

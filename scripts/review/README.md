@@ -9,7 +9,7 @@ this repo.
 ## What the review enforces
 
 - **HyperSpec conformance** — no implementation-specific extensions, no
-  undefined behaviour; this code is also a conformance probe for clamiga.
+  undefined behaviour; this code is also a conformance probe for amilisp.
 - **Lisp quality** — readable, maintainable, idiomatic Common Lisp.
 - **The engine ships no story** — mechanics live here, content lives in a
   game repo; a game-shaped name, table or constant in engine code is a

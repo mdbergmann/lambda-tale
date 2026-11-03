@@ -1,8 +1,8 @@
 # Lambda's Tale (engine)
 
 A Bard's Tale-style dungeon-crawler **engine** in pure Common Lisp,
-running on clamiga from the [cl-amiga
-repo](../amigasources/cl-amiga) — this repo holds no C and builds no
+running on AmiLisp (`amilisp` — clamiga until its 0.12) from the
+[cl-amiga repo](../amigasources/cl-amiga) — this repo holds no C and builds no
 binary.  Games live in sibling repos (e.g. `../closure-tale`) and load
 the engine via `src/load.lisp`.
 
@@ -29,18 +29,18 @@ make assets   # regenerate the default tile packs (data/gfx*)
 Run the sibling game's suite too when a change could reach it:
 `cd ../closure-tale && make test`.
 
-**The exception**: if the work leads you into the clamiga runtime
+**The exception**: if the work leads you into the AmiLisp runtime
 (`../amigasources/cl-amiga` — a compiler bug, a missing CL function,
 an FFI gap), that part is a cl-amiga change and that repo's
 `CLAUDE.md` applies to it in full, gates included.  The engine is a
-good clamiga stress test, and finding runtime bugs through it is
+good amilisp stress test, and finding runtime bugs through it is
 expected; just keep the two changes — and their gates — apart.
 
 ## Amiga testing
 
 Not covered by cl-amiga's `test-amiga`.  The FS-UAE setup lives in
 cl-amiga (`verify/realamiga/`); this repo is not inside the mounted
-`CLAmiga:` volume, so mount it as its own volume on the command line
+`AmiLisp:` volume, so mount it as its own volume on the command line
 and run the suite by hand (it adds GUI smoke tests for both display
 profiles and unattended autoplay sessions):
 
@@ -58,7 +58,7 @@ override or wait for it, then in the Amiga shell:)
 ```
 cd LambdaTale:
 stack 128000
-CLAmiga:build/amiga/clamiga --heap 8M --non-interactive --load tests/run-tests.lisp
+AmiLisp:build/cross/amilisp --heap 8M --non-interactive --load tests/run-tests.lisp
 ```
 
 `stack 128000` is required — 64K is not enough for the GUI load path.
@@ -80,7 +80,7 @@ for exactly this reason: it must stay playable with no game present.
 
 `src/version.lisp` holds the engine version (`MAJOR.MINOR.PATCH` +
 `DD.MM.YYYY`).  Bump it when engine behaviour changes in a way a game
-would notice.  It is **independent of the clamiga runtime version** in
+would notice.  It is **independent of the AmiLisp runtime version** in
 `src/core/types.h` and of any game's version — the engine only
 declares the `*GAME-*` slots that a game's own `version.lisp` fills in.
 
@@ -96,7 +96,7 @@ only when the save-file format actually changes.
 - Tests must be **tight**: exact expected values, edge cases and error
   paths, not just the happy path.
 - All Lisp must conform to the **HyperSpec** — this code is also a
-  conformance probe for clamiga itself.
+  conformance probe for amilisp itself.
 - Keep the docs current with the code.  `README.md` is the short
   front page; the **manual** is `docs/` — one chapter per audience
   (getting started, playing, worlds, campaigns, art and sound, tuning
@@ -114,7 +114,7 @@ The engine is **its own repo** since 2026-07-24; before that it lived
 in cl-amiga under `examples/games/lambda-tale-engine/`, carried on the
 local `closure-tale` branch with an `Engine: ` commit-subject prefix
 for cherry-picking to master.  That scheme is over: engine commits
-land here, game commits land in `../closure-tale`, clamiga commits
+land here, game commits land in `../closure-tale`, runtime commits
 land in `../amigasources/cl-amiga` — one repo per commit, no prefixes,
 no cherry-picking.  When one piece of work touches more than one of
 the three, split it by repo; each part rides with its own tests (and
