@@ -11672,22 +11672,67 @@ height" d)
          (location-image-path g))
   (leave-location g))
 
-;; Location music: the location op's :MUSIC resolves map-relative like
-;; :IMAGE — the Amiga front-end loops the 8SVX while the party stands
-;; inside and silences it at the door.
+;; Location music: the location op's :MUSIC names a tune's voices — one
+;; 8SVX per audio channel, a bare file name being a tune of one — and
+;; each resolves map-relative like :IMAGE.  The Amiga front-end loops
+;; them together while the party stands inside and silences them at
+;; the door.
 (let ((g (new-game (parse-map *art* :name "world/town"))))
   (enter-location g '("The Singing Inn" :tavern
                       :music "sfx/inn-theme.8svx"))
-  (check "location-music reads the :MUSIC arg" "sfx/inn-theme.8svx"
+  (check "a bare :MUSIC file is a tune of one voice"
+         '("sfx/inn-theme.8svx")
          (location-music (game-location g)))
-  (check "the tune resolves beside the map" "world/sfx/inn-theme.8svx"
-         (location-music-path g))
+  (check "the tune resolves beside the map"
+         '("world/sfx/inn-theme.8svx")
+         (location-music-paths g))
   (leave-location g)
-  (check "no location, no tune" nil (location-music-path g))
+  (check "no location, no tune" nil (location-music-paths g))
   (enter-location g '("Quiet Hut" :hut))
+  (check "a location without :MUSIC has no voices" nil
+         (location-music (game-location g)))
   (check "a location without :MUSIC has no tune" nil
-         (location-music-path g))
+         (location-music-paths g))
+  (leave-location g)
+  (enter-location g '("The Dancing Inn" :tavern
+                      :music ("sfx/pipe.8svx" "sfx/lute.8svx"
+                              "Tunes:drum.8svx")))
+  (check "a :MUSIC list names the voices in order"
+         '("sfx/pipe.8svx" "sfx/lute.8svx" "Tunes:drum.8svx")
+         (location-music (game-location g)))
+  (check "every voice resolves on its own"
+         '("world/sfx/pipe.8svx" "world/sfx/lute.8svx" "Tunes:drum.8svx")
+         (location-music-paths g))
   (leave-location g))
+
+;; Which channel a voice gets: Paula wires channels 0 and 3 (masks 1
+;; and 8) left and 1 and 2 (masks 2 and 4) right, and the voices take
+;; turns right and left, the lead on the right, until a side runs out.
+(check "no channels, no voices" '() (music-channel-order '()))
+(check "one voice keeps the channel it was given" '(2)
+       (music-channel-order '(2)))
+(check "a lone left channel is still a channel" '(8)
+       (music-channel-order '(8)))
+(check "beside the cue channel: right, left, and the right again"
+       '(2 8 4) (music-channel-order '(2 4 8)))
+(check "all four free: the sides alternate to the end"
+       '(2 1 4 8) (music-channel-order '(1 2 4 8)))
+(check "the deal does not depend on the order they came in"
+       '(2 1 4 8) (music-channel-order '(8 4 2 1)))
+(check "two channels on one side: both are used, in order"
+       '(1 8) (music-channel-order '(1 8)))
+(check "right runs out first: the rest go left"
+       '(4 1 8) (music-channel-order '(1 4 8)))
+
+;; A tune takes every free channel and keeps the ones it needs: two
+;; voices beside the cue channel must not both land on the right.
+(check "two voices beside the cue channel: one right, one left"
+       '(2 8) (music-channel-keep '(2 4 8) 2))
+(check "one voice keeps the lower right channel" '(2)
+       (music-channel-keep '(8 4 2) 1))
+(check "more voices than channels: all of them are kept" '(2 8 4)
+       (music-channel-keep '(2 4 8) 4))
+(check "no channel free, nothing kept" '() (music-channel-keep '() 3))
 
 ;;; ---------------------------------------------------------------------
 ;;; Menu scrolling on the interaction models: a stock/pack/spell list
@@ -12771,7 +12816,16 @@ height" d)
          (amiga-music-play "worlds/nonesuch/theme.8svx"))
   (check-true "but the failed read is remembered" *amiga-music*)
   (check "the file it failed on names the state"
-         "worlds/nonesuch/theme.8svx" (amiga-music-file *amiga-music*))
+         '("worlds/nonesuch/theme.8svx") (amiga-music-files *amiga-music*))
+  (check "and no voice sounds" nil (amiga-music-voices *amiga-music*))
+  ;; a tune of several voices thins out from the end: with the lead
+  ;; unreadable nothing plays at all, however many voices follow
+  (check "a tune whose lead is missing stays silent" nil
+         (amiga-music-play '("worlds/nonesuch/pipe.8svx"
+                             "worlds/nonesuch/lute.8svx")))
+  (check "the voices it asked for name the state"
+         '("worlds/nonesuch/pipe.8svx" "worlds/nonesuch/lute.8svx")
+         (amiga-music-files *amiga-music*))
   (check "with no channel open there is nothing to stop" nil
          (amiga-music-stop))
   ;; closing ends the session's music: the flag drops with it, so a
@@ -12780,6 +12834,60 @@ height" d)
   (check "and drops the loaded tune" nil *amiga-music*)
   (check "a tune after the close stays silent" nil
          (amiga-music-play "worlds/nonesuch/theme.8svx")))
+
+;; The voices themselves, on real channels: a cue-priority channel is
+;; held for the whole block, as the sound pack holds it in the game,
+;; and takes mask 1 — the music has 2, 4 and 8 to deal from.
+#+amigaos
+(let ((*amiga-music-ready* t)
+      (*amiga-music* nil)
+      (cue (amiga.audio:open-audio))
+      (pipe "tests/tmp-voice-pipe.8svx")
+      (lute "tests/tmp-voice-lute.8svx")
+      (gone "tests/tmp-voice-gone.8svx"))
+  (flet ((voice-files ()
+           (mapcar #'amiga-voice-file (amiga-music-voices *amiga-music*)))
+         (voice-masks ()
+           (mapcar (lambda (voice)
+                     (amiga.audio:audio-channel-mask (amiga-voice-audio voice)))
+                   (amiga-music-voices *amiga-music*))))
+    (unwind-protect
+        (progn
+          (check "the cue channel sits on mask 1" 1
+                 (and cue (amiga.audio:audio-channel-mask cue)))
+          (dolist (file (list pipe lute))
+            (write-8svx file (make-sound
+                              8000 (make-array 64 :element-type
+                                               '(unsigned-byte 8)
+                                               :initial-element 0))))
+          (amiga-music-play (list gone lute))
+          (check "a missing lead: the voice behind it stays silent" '()
+                 (voice-files))
+          (amiga-music-play (list pipe gone lute))
+          (check "a tune thins from the first voice that fails"
+                 (list pipe) (voice-files))
+          (check "the lead alone plays on the right" '(2) (voice-masks))
+          (amiga-music-play (list pipe lute))
+          (check "two voices load in order" (list pipe lute) (voice-files))
+          (check "two voices take opposite sides" '(2 8) (voice-masks))
+          ;; a device that turns the lead down: nothing may go on
+          ;; playing, and the tune is not kept
+          (let ((play (fdefinition 'amiga.audio:play-sample)))
+            (unwind-protect
+                (progn
+                  (setf (fdefinition 'amiga.audio:play-sample)
+                        (lambda (&rest args)
+                          (declare (ignore args))
+                          nil))
+                  (check "a refused lead silences the tune" nil
+                         (amiga-music-play (list pipe lute))))
+              (setf (fdefinition 'amiga.audio:play-sample) play)))
+          (check "and drops it, to be loaded afresh" nil *amiga-music*))
+      (amiga-music-close)
+      (when cue (amiga.audio:close-audio cue))
+      (dolist (file (list pipe lute))
+        (when (probe-file file)
+          (delete-file file))))))
 
 ;;; ---------------------------------------------------------------------
 ;;; Wall-art assets (M3): the checked-in tile packs — one per display

@@ -330,11 +330,38 @@ round-trip the format, uncompressed and Fibonacci-delta, so asset
 generators need no second toolchain.
 
 A location may also name a **tune** — `(location ... :music
-"sfx/guild-theme.8svx")`, resolved relative to the map file like
-`:image`.  It loops on a second, quieter channel for as long as the
-party stands inside (a save loaded inside the location picks it
-straight back up) and falls silent at the door; the cue channel keeps
-speaking over it.
+"sfx/inn-theme.8svx")`, resolved relative to the map file like
+`:image`.  It loops, quieter than the cues, for as long as the party
+stands inside (a save loaded inside the location picks it straight
+back up) and falls silent at the door; the cue channel keeps speaking
+over it.
+
+A tune may have several **voices**, one 8SVX each:
+
+```lisp
+(location "The Dancing Inn" :tavern
+          :music ("sfx/inn-pipe.8svx" "sfx/inn-lute.8svx" "sfx/inn-drum.8svx"))
+```
+
+Every voice loops on an audio channel of its own, so three voices
+beside the cue channel have all four of the Amiga's channels
+sounding.  The channels are hard left and right, and the voices take
+turns: the first plays on the right, the second on the left, the
+third on the right again.  List them most important first — a
+machine short of free channels or chip RAM plays the voices it can
+and drops the rest from the end, and a tune never plays without its
+first voice.
+
+The voices start together and then loop on their own, each as long as
+its own sample.  A short voice simply comes around more often — a
+two-bar drum under a sixteen-bar melody costs an eighth of the
+memory — but the tune only keeps time when the lengths divide one
+another *exactly*.  Lengths are counted in the hardware's clock: a
+voice lasts its sample count times its period, and the period is
+3546895 divided by the sample rate, rounded.  Voices at one rate need
+sample counts that divide; a voice at twice the rate needs a period
+of exactly half (7988 Hz and 15977 Hz make periods 444 and 222).  One
+voice holds at most 131072 samples; a longer file is cut there.
 
 The host front-end stays silent.  `*sound-backend*` is the single
 hook, so a host player or a test can install its own.

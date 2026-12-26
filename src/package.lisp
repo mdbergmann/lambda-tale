@@ -79,6 +79,7 @@
    #:make-sound #:sound-rate #:sound-bytes #:read-8svx #:write-8svx
    #:*sound-names* #:*sound-backend* #:play-sound #:attach-sounds
    #:zone-sfx-dir #:load-sound-pack #:dungeon-map-sfx
+   #:music-channel-order #:music-channel-keep
    ;; message log (the Bard's Tale text column)
    #:attach-message-log #:log-message #:log-recent
    #:log-length #:log-since #:expire-messages #:*message-ttl*
@@ -176,7 +177,7 @@
    #:game-location #:enter-location #:leave-location
    #:location-title #:location-kind #:location-arg
    #:location-image #:location-image-path
-   #:location-music #:location-music-path
+   #:location-music #:location-music-paths
    #:cell-location-op #:facing-location-image-path
    #:shop-stock #:item-price #:item-sell-price #:buy-item #:sell-item
    #:make-shop-view #:shop-view-hero #:shop-view-mode #:shop-view-top

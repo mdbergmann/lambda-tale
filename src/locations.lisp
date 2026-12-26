@@ -117,20 +117,26 @@ names no :IMAGE."
       (%resolve-map-path (dungeon-map-name (game-map game)) image))))
 
 (defun location-music (location)
-  "LOCATION's background-music file name — the :MUSIC arg of the
-location op — or NIL.  The Amiga front-end loops the 8SVX while the
-party stands inside and silences it on the way out; the host
-front-end stays silent, like every cue."
-  (location-arg location :music))
+  "LOCATION's background music — the :MUSIC arg of the location op —
+as the list of its voices: 8SVX file names, one per audio channel, or
+NIL.  A bare file name is a tune of one voice.  The Amiga front-end
+loops the voices together while the party stands inside and silences
+them on the way out; the host front-end stays silent, like every
+cue."
+  (let ((music (location-arg location :music)))
+    (if (listp music)
+        music
+        (list music))))
 
-(defun location-music-path (game)
-  "The current location's tune resolved like LOCATION-IMAGE-PATH —
-relative to the current map file's directory — or NIL: no location,
-or it names no :MUSIC."
-  (let* ((loc (game-location game))
-         (music (and loc (location-music loc))))
-    (when music
-      (%resolve-map-path (dungeon-map-name (game-map game)) music))))
+(defun location-music-paths (game)
+  "The current location's tune, one path per voice, each resolved like
+LOCATION-IMAGE-PATH — relative to the current map file's directory —
+or NIL: no location, or it names no :MUSIC."
+  (let ((loc (game-location game)))
+    (when loc
+      (let ((base (dungeon-map-name (game-map game))))
+        (mapcar (lambda (voice) (%resolve-map-path base voice))
+                (location-music loc))))))
 
 (defun cell-location-op (map x y)
   "The (TITLE KIND ARG...) tail of the LOCATION op attached to cell

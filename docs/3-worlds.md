@@ -252,7 +252,7 @@ Keys every kind takes:
 | `:image FILE` | the picture shown in the view column while the page is up |
 | `:facade FILE` | the street face shown when the party faces the door from outside; without one the `:image` shows from the street too |
 | `:plaque TEXT` | a short name for the plaque under the view while the party stands inside; without one the plaque keeps the zone's name |
-| `:music FILE` | an 8SVX tune that loops on the Amiga for as long as the party stands inside |
+| `:music FILE` or `(FILE...)` | a tune that loops on the Amiga for as long as the party stands inside: one 8SVX per voice, each voice on an audio channel of its own |
 | `:closed BAND` or `(BAND...)` | the day bands the door will not open in: `:morning`, `:noon`, `:afternoon`, `:evening`, `:night` |
 | `:style N` | pins the building's wall-piece variant; the whole walled-in mass this cell belongs to wears that look |
 

@@ -242,6 +242,48 @@ legend markers, drowned in it.  A dungeon declares no table and keeps
 its amber doors: there a door is the automap's only record of where a
 wall can be passed.
 
+## A tune in voices
+
+(Behaviour: [Art and sound](../docs/5-art-and-sound.md), "Sound packs".)
+
+Music on this hardware is usually a player routine: a few short
+instrument samples and a score, stepped fifty times a second from an
+interrupt.  The engine cannot keep that beat.  It runs on a Lisp with
+a stop-the-world collector and has no interrupt of its own, so
+anything it did per note would land late whenever a collection or a
+tile-pack load was in the way — and rhythm is the one thing a
+listener does not forgive.  So a tune is rendered ahead of time and
+the hardware does all the timekeeping: every voice is one sample
+looping on its own channel, started once and never touched again.
+Paula clocks its four channels off a single crystal, which is why
+voices whose lengths divide one another stay locked for as long as
+the party cares to stand there, and why the rule about lengths is the
+game's to keep in its data rather than the engine's to enforce.
+
+That makes the start the only moment that can go wrong.  The voices
+are started back to back, the start is timed, and when something fell
+between two of them it is done over — a voice a tenth of a second
+late would stay a tenth of a second late.
+
+A voice per channel also buys back the memory a rendered tune costs.
+A channel holds 131072 samples in one write, sixteen seconds at 8
+kHz, and one mixed-down sample would spend all of it on every voice
+alike.  Apart, only the melody needs the whole length: an
+accompaniment that repeats is stored once, and can spend the saving
+on a higher rate.
+
+The sides are dealt rather than chosen because the device hands out
+whatever is free in its own order.  A tune therefore takes every
+spare channel for a moment, keeps the ones its voices need and gives
+the rest back: taking only as many as there are voices would put a
+two-voice tune beside the cue channel on the two right-hand channels.
+The cue channel is opened first and
+takes the first channel, on the left; the lead voice therefore goes
+right, where no cue speaks over it, and the others alternate from
+there.  A tune thins out from its last voice — never from its first:
+an accompaniment playing on without its melody sounds like a fault,
+a melody alone sounds like a choice.
+
 ## Milestones
 
 The engine grew in milestones: M0 the map model, movement, automap

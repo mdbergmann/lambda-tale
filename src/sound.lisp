@@ -237,6 +237,44 @@ next to the message log.  Returns GAME."
   game)
 
 ;;; ---------------------------------------------------------------------
+;;; Music voices — a location's :MUSIC may name several 8SVX files, one
+;;; voice per audio channel (see LOCATION-MUSIC).  Which channel a voice
+;;; gets is decided here, apart from the backend, because the rule is
+;;; plain arithmetic on the hardware's wiring: Paula sends channels 0
+;;; and 3 to the left output and 1 and 2 to the right.
+
+(defun music-channel-order (masks)
+  "Deal MASKS — the Paula channel masks (1, 2, 4, 8) a tune was given,
+in any order — to its voices: the returned list holds the same masks
+in voice order.  The voices take turns right and left, the first on
+the right, for as long as both sides have a channel to give, each
+side handing out its lower channel first; after that they take what
+is left.  (The cue channel is opened first and so sits on the left —
+the lead voice stays clear of it.)"
+  (let ((left '())
+        (right '())
+        (dealt '()))
+    (dolist (mask (sort (copy-list masks) #'<))
+      (if (member mask '(1 8))
+          (push mask left)
+          (push mask right)))
+    (setf left (nreverse left)
+          right (nreverse right))
+    (dotimes (voice (length masks) (nreverse dealt))
+      (push (cond ((and (evenp voice) right) (pop right))
+                  ((and (oddp voice) left) (pop left))
+                  (right (pop right))
+                  (t (pop left)))
+            dealt))))
+
+(defun music-channel-keep (masks voices)
+  "Of the free channel MASKS, the ones a tune of VOICES voices holds on
+to, in voice order: the first VOICES of MUSIC-CHANNEL-ORDER, or all of
+them when there are fewer."
+  (let ((dealt (music-channel-order masks)))
+    (subseq dealt 0 (min voices (length dealt)))))
+
+;;; ---------------------------------------------------------------------
 ;;; Sound packs
 
 (defun %cue-file (dir name)
