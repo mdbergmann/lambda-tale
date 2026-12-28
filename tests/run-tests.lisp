@@ -5197,6 +5197,29 @@ height" d)
   (check "a real teleport wants no fight" "Not in a fight."
          (spell-refusal g mage 'test-warp))
   (setf (game-combat g) nil)
+  ;; nor from inside a location — a sheet opens over the guild's desk,
+  ;; and its spell card must not fold the party out from under a page
+  ;; that still stands
+  (check "on the road the fold is free" nil
+         (spell-refusal g mage 'test-warp))
+  (enter-location g '("The Test Guild" :guild))
+  (check "a real teleport wants the open road" "Not indoors."
+         (spell-refusal g mage 'test-warp))
+  (check "other magic works indoors as anywhere" nil
+         (spell-refusal g mage 'test-flame))
+  ;; the last door behind the refusal: a cast that never saw the card
+  (let ((x (game-x g)) (y (game-y g))
+        (msgs (watch-messages g)))
+    (check-true "a scripted fold indoors still casts"
+                (cast-spell g mage 'test-warp '(:east 1)))
+    (check "and goes nowhere" (list x y) (list (game-x g) (game-y g)))
+    (check-true "the party is still inside" (game-location g))
+    (check-true "the way stays shut, and says so"
+                (find-if (lambda (s) (search "the way stays shut" s))
+                         (funcall msgs))))
+  (leave-location g)
+  (check "outside again the fold is free" nil
+         (spell-refusal g mage 'test-warp))
   ;; the card carries it, and the page stays put
   (setf (hero-sp mage) 0)
   (magic-act g v #\4)                   ; test-flame's card
@@ -6869,6 +6892,64 @@ height" d)
     (check-true "the refusal is spoken"
                 (find-if (lambda (s) (search "party is full" s))
                          (funcall msgs)))))
+
+;; The main page lists no rows of its own, so its digits stay the party
+;; pane's, as on the road: one that names a marching hero asks the
+;; front-end for that character sheet — (:SHEET INDEX), 0-based like
+;; the sheet's own slot — and the guild's page does not move, so the
+;; sheet closes back onto it.  Every other page owns its digits.
+(let* ((m (parse-map *art* :name "test"))
+       (one (%combat-hero "One"))
+       (two (%combat-hero "Two"))
+       (hall (%combat-hero "Waiting"))
+       (g (new-game m :party (list one two) :roster (list hall))))
+  (enter-location g '("The Test Guild" :guild))
+  (let ((v (make-location-view g)))
+    (check "the main page gives its digits to the sheets" t
+           (guild-sheet-keys-p v))
+    (check "no view, no sheet keys" nil (guild-sheet-keys-p nil))
+    (check "a digit asks for that marching hero's sheet" '(:sheet 0)
+           (guild-act g v #\1))
+    (check "through the location's own act too" '(:sheet 1)
+           (location-act g v #\2))
+    (check "an empty slot says nothing" nil (guild-act g v #\3))
+    (check "nor does the last slot of a short party" nil
+           (guild-act g v (digit-char +party-limit+)))
+    (check "a zero names no slot" nil (guild-act g v #\0))
+    (check "the page did not move" :main (guild-view-mode v))
+    (check "and nobody did" (list (list one two) (list hall))
+           (list (game-party g) (game-roster g)))
+    ;; the add page: its digits pick from the hall
+    (guild-act g v #\a)
+    (check "the add page owns its digits" nil (guild-sheet-keys-p v))
+    (check "a digit there adds, and opens nothing" nil (guild-act g v #\1))
+    (check "the hall's hero joined" (list one two hall) (game-party g))
+    ;; the remove page: its digits pick from the party
+    (guild-act g v #\r)
+    (check "the remove page owns its digits" nil (guild-sheet-keys-p v))
+    (check "a digit there removes, and opens nothing" nil
+           (guild-act g v #\1))
+    (check "the first hero stays behind" (list two hall) (game-party g))
+    (guild-act g v #\Escape)
+    ;; the delete page and its confirmation
+    (guild-act g v #\d)
+    (check "the delete page owns its digits" nil (guild-sheet-keys-p v))
+    (guild-act g v #\Escape)
+    ;; the creation walk: digits pick a race, then type a name
+    (guild-act g v #\c)
+    (check "the creation walk owns its digits" nil (guild-sheet-keys-p v))
+    (guild-act g v #\Escape)
+    (check "back on the main page the digits are the sheets' again"
+           '(:sheet 1) (guild-act g v #\2))))
+
+;; With nobody marching there is no sheet to open: the digits are dead
+;; keys on the main page, as an empty slot is on the road.
+(let* ((m (parse-map *art* :name "test"))
+       (g (new-game m :roster (list (%combat-hero "Waiting")))))
+  (enter-location g '("The Test Guild" :guild))
+  (let ((v (make-location-view g)))
+    (check "no party, no sheet" nil (guild-act g v #\1))
+    (check "the hall is untouched" 1 (length (game-roster g)))))
 
 ;; The creation walk: race, class, name, the roll kept or rolled
 ;; again.  The dice are scripted, so every number on the page is
@@ -15198,6 +15279,76 @@ line.  Returns the text the session painted."
   (check "host ui: the question did not outlive its answer" nil
          (game-question *game*)))
 
+;; The character sheets open from the guild's main page through the
+;; real front-ends, by key and (on the Amiga) by a click on the party
+;; pane's row.  The session boots INTO a guild whose book holds two
+;; heroes; a 1 1 adds them and the emptied hall folds back to the main
+;; page.  Then twice: open the first slot's sheet, o for the marching
+;; order, 2 for the new slot, Esc back to the guild — each o is seen by
+;; the key hook, which notes who marches where.  O and a second digit
+;; mean nothing on the guild's own page, so the order only ever changes
+;; through a sheet: the first note is the party as it was added, the
+;; second has its front two swapped (the first sheet was really open),
+;; and the end has them swapped back (so was the second).  The last Esc
+;; is the guild's own: the party steps out, which only a sheet closed
+;; back ONTO the guild allows.
+(defun %guild-sheet-session (opener)
+  "Play the guild-sheet session: OPENER, a function of no arguments,
+runs the front-end over tests/tmp-guild-sheet.map with the script.
+Returns the marching orders noted at the o presses, the order at the
+end, and whether the party is still inside a location."
+  (with-open-file (s "tests/tmp-guild-sheet.map" :direction :output
+                                                 :if-exists :supersede)
+    (write-string "+-+-+
+|@D |
++-+-+
+
+(zone :kind :city :title \"Sheet Guild\")
+
+(special (0 0)
+  (location \"The Sheet Guild\" :guild :gold 10))
+" s))
+  (%fresh-guild-book)
+  (write-guild-book (list (%combat-hero "Uno") (%combat-hero "Dos")))
+  (setf *game* nil)
+  (let ((noted '()))
+    (let ((*key-hook* (lambda (game c)
+                        (when (eql c #\o)
+                          (push (mapcar #'hero-name (game-party game))
+                                noted))
+                        nil))
+          (*encounter-rate* nil))
+      (funcall opener))
+    (%fresh-guild-book)
+    (delete-file "tests/tmp-guild-sheet.map")
+    (list (reverse noted)
+          (mapcar #'hero-name (game-party *game*))
+          (and (game-location *game*) t))))
+
+(defun %guild-sheet-expected (result)
+  "What %GUILD-SHEET-SESSION must answer, built from the first order it
+noted: that order, then the front two swapped, then the first order
+again and the party out of the door."
+  (let* ((first-order (first (first result)))
+         (swapped (list* (second first-order) (first first-order)
+                         (cddr first-order))))
+    (list (list first-order swapped) first-order nil)))
+
+#-amigaos
+(let ((result (%guild-sheet-session
+               (lambda ()
+                 (%play-scripted
+                  "tests/tmp-guild-sheet.map"
+                  (coerce (list #\a #\1 #\1
+                                #\1 #\o #\2 #\Escape
+                                #\1 #\o #\2 #\Escape
+                                #\Escape #\q #\y)
+                          'string))))))
+  (check-true "host ui: the session marched at least the book's two"
+              (>= (length (second result)) 2))
+  (check "host ui: the guild's digits open the sheets, and close onto it"
+         (%guild-sheet-expected result) result))
+
 ;; *autoplay* drives a full unattended PLAY-AMIGA session: scripted keys
 ;; are fed one per INTUITICK (~10/s), ending in #\q #\y — q raises the
 ;; quit confirmation and y answers it — so the event loop exits on its
@@ -15375,6 +15526,26 @@ line.  Returns the text the session painted."
          (play-amiga "tests/world/crypt.map" :display :screen
                                              :gfx-dir (engine-path "data/gfx/"))
          :done))
+
+;; The guild-sheet session (see %GUILD-SHEET-SESSION) through the real
+;; Amiga event loop: the first sheet opens by a CLICK on the party
+;; pane's first row (y=133..140 on the lores screen, as above) — the
+;; rows are click targets on the guild's main page — the second by the
+;; 1 key.
+#+amigaos
+(let ((result (%guild-sheet-session
+               (lambda ()
+                 (let ((*autoplay* (list #\a #\1 #\1
+                                         '(:click 15 136) #\o #\2 :esc
+                                         #\1 #\o #\2 :esc
+                                         :esc #\q #\y)))
+                   (play-amiga "tests/tmp-guild-sheet.map"
+                               :display :screen
+                               :gfx-dir (engine-path "data/gfx/")))))))
+  (check-true "amiga-ui: the session marched at least the book's two"
+              (>= (length (second result)) 2))
+  (check "amiga-ui: a roster click and a digit open the guild's sheets"
+         (%guild-sheet-expected result) result))
 
 ;;; ---------------------------------------------------------------------
 ;;; The debug log (src/debug-log.lisp): a timestamped trace file —

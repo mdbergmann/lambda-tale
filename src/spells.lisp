@@ -193,7 +193,9 @@ card — or NIL when they can: known, affordable, for a spell that
 needs a fight (the damage family and the foe-handling keys) in
 combat, in reach of a foe when the spell's REACH falls short of where
 the nearest monster stands — and for a teleport of either kind NOT in
-combat: mid-fight there is no walking away through folded space.  A
+combat: mid-fight there is no walking away through folded space, and
+not inside a location either (a sheet opens over the guild's desk):
+the party would be gone from under a page that still shows.  A
 flight to a named destination needs somewhere registered to fly to
 (DEFINE-DESTINATION); with the list empty it is a spell with nowhere
 to go, and says so.
@@ -214,6 +216,9 @@ itself."
           ((and (game-combat game)
                 (getf (spell-type-effect type) :teleport))
            "Not in a fight.")
+          ((and (game-location game)
+                (getf (spell-type-effect type) :teleport))
+           "Not indoors.")
           ((and (eq (getf (spell-type-effect type) :teleport) t)
                 (null (destinations)))
            "Nowhere to go.")
@@ -293,10 +298,11 @@ The combat-only kinds may assume a fight with living monsters — the
 cast refusals guarantee it.  A :teleport folds space for real: an
 integer TARGET carries the prompt's (DIR DISTANCE), T flies the party
 to the destination TARGET names — and either way this function itself
-refuses the fold while GAME-COMBAT holds, the last door behind the
-cast refusals' own guard, for a cast that never passed through the
-menu.  The keys whose subsystem is still to come (:cure, :summon,
-...) speak their flavor line so the canonical spell already casts."
+refuses the fold while GAME-COMBAT or GAME-LOCATION holds, the last
+door behind the cast refusals' own guard, for a cast that never passed
+through the menu.  The keys whose subsystem is still to come (:cure,
+:summon, ...) speak their flavor line so the canonical spell already
+casts."
   (let ((combat (game-combat game))
         (target (or target hero)))
     ;; the mending family first — a healer's round helps before it harms
@@ -373,8 +379,9 @@ menu.  The keys whose subsystem is still to come (:cure, :summon,
           ;; no walking away mid-fight, by whatever door: the cast
           ;; menu refuses a teleport in combat, and this catches the
           ;; ways in that never saw the menu (an item's free cast, a
-          ;; scripted CAST-SPELL)
-          ((game-combat game)
+          ;; scripted CAST-SPELL) — and none from inside a location,
+          ;; whose page would go on standing over a party long gone
+          ((or (game-combat game) (game-location game))
            (say game "Space folds and shimmers, but the way stays shut."))
           ((and (integerp fold) (consp target))
            (%teleport-offset game (first target) (second target)))

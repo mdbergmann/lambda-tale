@@ -252,7 +252,7 @@ enchantments in one casting.
 | `:summon` | string | flavour: a summoned ally, to come |
 
 The damage family and `:slay` are combat-only; neither teleport casts
-in combat.
+in combat or from inside a location.
 
 **Timed keys** merge into one effect record with a `:duration`:
 

@@ -2725,6 +2725,24 @@ combat round owns the keys."
                                     (null (energy-view-hero locv)))
                                    (:bank
                                     (null (bank-view-hero locv)))))))
+                        (%guild-sheets-p ()
+                          ;; the guild's main page lists no rows of its
+                          ;; own, so its digits open the party's sheets
+                          ;; (GUILD-ACT's (:SHEET N)) and the roster
+                          ;; rows may click as them — on the sheet too,
+                          ;; where a row turns to that hero as it does
+                          ;; on the road, but never under a page that
+                          ;; reads the digits itself (the save picker
+                          ;; the guild opens, a cast the sheet began,
+                          ;; the sheet's own pack and trade pages)
+                          (let ((loc (game-location game)))
+                            (and loc
+                                 (eq (location-kind loc) :guild)
+                                 (guild-sheet-keys-p locv)
+                                 (not (or quitting
+                                          (question-up-p)
+                                          savem castv usev singv
+                                          workingsv equipv tradev)))))
                         (idle-clock ()
                           ;; one heartbeat of the living-world clock: drip
                           ;; game time forward while the party stands idle
@@ -2961,13 +2979,15 @@ combat round owns the keys."
                                     (%amiga-draw-log rp log l log-lines)))
                              ;; roster rows click as their digits when
                              ;; digits mean the roster: sheet picks in
-                             ;; free exploration, and the bare who-is-it
+                             ;; free exploration and on the guild's
+                             ;; main page, and the bare who-is-it
                              ;; prompts of the shop and the fount (their
                              ;; pages list no rows of their own — see
                              ;; SHOP-LINES and ENERGY-LINES)
                              (%amiga-party rp game l
                                            (and (or (menus-idle-p)
-                                                    (%roster-picking-p))
+                                                    (%roster-picking-p)
+                                                    (%guild-sheets-p))
                                                 (not (game-combat game))
                                                 (not over)))))
                           ;; a cell's question (the ASK op) floats over
@@ -3624,11 +3644,20 @@ means the player asked to leave (ACT confirms it)."
                                          ;; the model may hand back an
                                          ;; instruction: the guild's
                                          ;; Save/Load game rows open
-                                         ;; the picker over the page
+                                         ;; the picker over the page,
+                                         ;; a digit on its main page
+                                         ;; (or the roster row's click)
+                                         ;; that hero's sheet — the
+                                         ;; location stays entered, so
+                                         ;; closing the sheet lands on
+                                         ;; the guild's page again
                                          (cond
                                            ((and (consp r)
                                                  (eq (first r) :saves))
                                             (open-saves (second r)))
+                                           ((and (consp r)
+                                                 (eq (first r) :sheet))
+                                            (open-sheet (second r)))
                                            ((and (consp r)
                                                  (eq (first r) :notice))
                                             ;; an answer the menu row

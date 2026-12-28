@@ -644,11 +644,15 @@ engine has no default world; the game names its starting map."
                      ((game-location game)
                       ;; the location's model may hand back an
                       ;; instruction: the guild's Save/Load game rows
-                      ;; open the picker over the location page
+                      ;; open the picker over the location page, a
+                      ;; digit on its main page that hero's sheet (Esc
+                      ;; there comes back to the guild — the location
+                      ;; never closed)
                       (let ((r (location-act game locv c)))
                         (when (consp r)
                           (case (first r)
                             (:saves (setf menu (make-save-menu (second r))))
+                            (:sheet (open-sheet (second r)))
                             ;; no timed page on a scrolling terminal:
                             ;; the notice speaks through the log, which
                             ;; the next prompt reprints anyway

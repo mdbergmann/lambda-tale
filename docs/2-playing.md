@@ -136,7 +136,7 @@ scrolls it when it cannot, opening centered on the party.
 | temple | a digit picks who is healed, then a digit picks whose purse pays |
 | energy fount | the same two questions, for spell points |
 | bank | a digit brings that hero to the counter, `d` / `w` ask a sum to deposit or withdraw (digits type it, `Return` confirms), `p` pools the party's gold onto them, `Esc` steps back a page and finally leaves |
-| guild | `c` create a character (`k` keeps the roll, `r` rolls again), `a` add a member, `r` remove a member, `d` delete a character behind a yes/no, `s` save, `l` load, `Esc` leave |
+| guild | `c` create a character (`k` keeps the roll, `r` rolls again), `a` add a member, `r` remove a member, `d` delete a character behind a yes/no, `s` save, `l` load, `1`–`7` on the main page that party member's character sheet (`Esc` there comes back to the guild), `Esc` leave |
 | any other | `Esc` leaves |
 | save / load picker | `1`–`9` pick a slot, `n` type a new name, `Esc` cancel |
 
@@ -144,7 +144,8 @@ scrolls it when it cannot, opening centered on the party.
 
 The whole game plays by mouse.  Clicking the first-person view walks:
 the left and right quarters turn, the middle steps forward, its bottom
-band steps back.  Clicking a roster row opens that character sheet.
+band steps back.  Clicking a roster row opens that character sheet —
+on the road and at the guild's desk alike.
 Clicking a menu's numbered rows or its lettered option rows acts as
 those keys, and the map, help and sheet pages close on a click
 elsewhere.  The pointer is an open hand that becomes a pointing

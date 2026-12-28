@@ -1304,6 +1304,12 @@ party leaves the location, else NIL."
 ;;; open a front-end page itself, so GUILD-ACT returns the instruction
 ;;; (:SAVES :SAVE) or (:SAVES :LOAD) and the front-end opens its
 ;;; picker over the guild page (the SAVE-MENU-ACT instruction pattern).
+;;; The main page has no list of its own, so its digits stay what they
+;;; are on the road — the party pane's rows: GUILD-ACT answers a digit
+;;; that names a marching hero with (:SHEET INDEX), and the front-end
+;;; opens that character sheet over the guild (GUILD-SHEET-KEYS-P is
+;;; the same rule as a predicate, for a front-end that makes the rows
+;;; click).  A party is formed by looking at who is in it.
 ;;;
 ;;; (location TITLE :guild :gold DICE) — DICE (a dice string or an
 ;;; integer, default 0) is a new character's starting purse; campaign
@@ -1500,6 +1506,13 @@ picks, the purse from the location's :GOLD."
                    :woman (guild-view-woman view)
                    :gold (guild-gold (game-location game)))))
 
+(defun guild-sheet-keys-p (view)
+  "Do the digits open the party's character sheets from the guild page
+VIEW (a GUILD-VIEW) is showing?  Only the main page: every other page
+of the guild lists rows of its own, or is typing a name, and owns its
+digits.  NIL for no view at all."
+  (and view (eq (guild-view-mode view) :main)))
+
 (defun guild-act (game view char)
   "Apply key CHAR to the guild menu (VIEW is its GUILD-VIEW).  Digits
 pick within the visible window of the page's list (u/d scroll it),
@@ -1508,7 +1521,10 @@ with an empty party: the guild sends no one out alone.  Returns NIL,
 :LEFT when the party steps out, or a front-end instruction —
 \(:SAVES :SAVE) / (:SAVES :LOAD) open the save/load picker over the
 guild page and close it back onto it, (:NOTICE TEXT) holds TEXT on a
-page of its own for a beat (see NOTICE-LINES)."
+page of its own for a beat (see NOTICE-LINES), and (:SHEET INDEX) —
+a digit on the main page that names a marching hero — opens the
+character sheet of party slot INDEX (0-based) over the guild, which
+is still there when the sheet closes."
   (let ((digit (digit-char-p char))
         (mode (guild-view-mode view)))
     (setf (guild-view-note view) nil)
@@ -1563,7 +1579,11 @@ page of its own for a beat (see NOTICE-LINES)."
                 ;; too wide a sentence for the note row (the menu
                 ;; would reflow around its wrap) — its own page
                 (list :notice "The guild sends no one out alone.")))
-           (t nil)))
+           ;; no list here claims the digits: they name the party
+           ;; pane's rows, as on the road — an empty slot says nothing
+           (t (when (and digit (plusp digit)
+                         (nth (1- digit) (game-party game)))
+                (list :sheet (1- digit))))))
         (:add
          (cond (digit
                 (let ((hero (menu-window-pick (game-roster game)
@@ -1746,9 +1766,10 @@ one, and a lone clickable EXIT."
 TAVERN-ACT, TEMPLE-ACT, ENERGY-ACT, BANK-ACT and GUILD-ACT).  Returns
 what the kind's own ACT returns: NIL, :LEFT when the party leaves the
 location — or an instruction the front-end executes: the guild's
-\(:SAVES :SAVE) / (:SAVES :LOAD) ask for the save/load picker, and
+\(:SAVES :SAVE) / (:SAVES :LOAD) ask for the save/load picker,
 \(:NOTICE TEXT) asks for TEXT alone on a page for *NOTICE-LINGER*
-seconds before the location's own page returns."
+seconds before the location's own page returns, and (:SHEET INDEX)
+asks for the character sheet of party slot INDEX over the location."
   (let ((loc (game-location game)))
     (case (location-kind loc)
       (:shop (shop-act game view char))
