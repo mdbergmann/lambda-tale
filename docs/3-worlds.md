@@ -60,7 +60,7 @@ the first line beginning with `(` or `;`.
 | key | value |
 |---|---|
 | `:kind` | `:dungeon` (the default), `:city`, or any keyword — data for campaigns and front-ends, not an engine branch |
-| `:title` | the zone's name, shown on the plaque and the map footer |
+| `:title` | the zone's name, shown on the map footer, and on the plaque wherever no region names the cell |
 | `:wrap` | `t` for a map that wraps at its edges |
 | `:start-facing` | `:north`, `:east`, `:south` or `:west` at the start cell |
 | `:gfx` | the tile-pack directory, resolved beside the map file first, then relative to the game directory |
@@ -227,6 +227,28 @@ to halve the damage.  TEXT and DIFFICULTY may come in either order.  A
 disarm-traps spell effect destroys traps ahead for good; wrap a trap
 in `once` for a one-shot.
 
+## Regions
+
+A **region** is a named part of a zone — a street, a square, a hall:
+
+```lisp
+(region "Mill Lane" (2 4 9 4) (9 5 9 8))
+(region "Market Square" (10 4 11 5))
+```
+
+`(region NAME SPAN...)` names every cell its spans cover.  A span is
+one cell, `(X Y)`, or a rectangle by two corners, `(X0 Y0 X1 Y1)`,
+the first up and left of the second.  A lane that bends is one region
+with a span per stretch.  Where two regions overlap, the one declared
+first has the cell; a name is declared once per map.
+
+A region is a name and nothing else — no rule of the game reads it.
+While the party stands in one, the plaque under the view shows its
+name instead of the zone's, the map page's footer adds it after the
+zone (or in its place, where the line is too short for both), and a
+scry spell speaks it.  The plaque is only as wide as the
+view, so keep names short: fourteen characters fit the lores screen.
+
 ## Locations
 
 A **location** — a shop, or any enterable building — is the
@@ -251,7 +273,7 @@ Keys every kind takes:
 |---|---|
 | `:image FILE` | the picture shown in the view column while the page is up |
 | `:facade FILE` | the street face shown when the party faces the door from outside; without one the `:image` shows from the street too |
-| `:plaque TEXT` | a short name for the plaque under the view while the party stands inside; without one the plaque keeps the zone's name |
+| `:plaque TEXT` | a short name for the plaque under the view while the party stands inside; without one the plaque keeps the name it had outside |
 | `:music FILE` or `(FILE...)` | a tune that loops on the Amiga for as long as the party stands inside: one 8SVX per voice, each voice on an audio channel of its own |
 | `:closed BAND` or `(BAND...)` | the day bands the door will not open in: `:morning`, `:noon`, `:afternoon`, `:evening`, `:night` |
 | `:style N` | pins the building's wall-piece variant; the whole walled-in mass this cell belongs to wears that look |

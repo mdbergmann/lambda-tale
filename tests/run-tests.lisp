@@ -7133,6 +7133,103 @@ height" d)
   (check-error "a bad :plaque is caught at entry"
     (enter-location g '("X" :hut :plaque 7))))
 
+;; Regions: (region NAME SPAN...) names the cells its spans cover — a
+;; span is one cell (X Y) or a rectangle (X0 Y0 X1 Y1) — and the map
+;; answers which region a cell belongs to.
+(let ((m (parse-map *art* :name "regions")))
+  (check "a map declares no regions of its own" nil (dungeon-map-regions m))
+  (check "and none of its cells has one" nil (map-region-at m 0 0))
+  (%parse-map-forms m "(region \"Mill Lane\" (0 0) (1 0))
+(region \"the long hall\" (1 0 2 1))" "regions")
+  (check "regions keep their spans as rectangles, in file order"
+         '(("Mill Lane" (0 0 0 0) (1 0 1 0)) ("the long hall" (1 0 2 1)))
+         (dungeon-map-regions m))
+  (check "a cell span names its cell" "Mill Lane" (map-region-at m 0 0))
+  (check "a rectangle names its first corner's row" "the long hall"
+         (map-region-at m 2 0))
+  (check "and its second corner" "the long hall" (map-region-at m 2 1))
+  (check "and the cells between" "the long hall" (map-region-at m 1 1))
+  (check "where two overlap, the first declared has the cell" "Mill Lane"
+         (map-region-at m 1 0))
+  (check "a cell no span covers belongs to none" nil (map-region-at m 0 1)))
+
+(flet ((bad (label forms)
+         (check-error label
+           (%parse-map-forms (parse-map *art* :name "bad") forms "bad"))))
+  (bad "a region needs a name" "(region)")
+  (bad "a region's name is a string" "(region mill (0 0))")
+  (bad "a region's name is not empty" "(region \"\" (0 0))")
+  (bad "a region names at least one cell" "(region \"Mill Lane\")")
+  (bad "a span is two numbers or four, not one" "(region \"Mill Lane\" (0))")
+  (bad "a span is two numbers or four, not three"
+       "(region \"Mill Lane\" (0 0 1))")
+  (bad "a span holds integers only" "(region \"Mill Lane\" (0 a))")
+  (bad "a span is a list" "(region \"Mill Lane\" 0 0)")
+  (bad "a cell span lies inside the map" "(region \"Mill Lane\" (3 0))")
+  (bad "a negative cell is outside too" "(region \"Mill Lane\" (-1 0))")
+  (bad "a rectangle's far corner lies inside the map"
+       "(region \"Mill Lane\" (0 0 2 2))")
+  (bad "a rectangle runs from its first corner to its second"
+       "(region \"Mill Lane\" (1 0 0 0))")
+  (bad "a region is declared once"
+       "(region \"Mill Lane\" (0 0)) (region \"Mill Lane\" (1 0))"))
+
+;; The plaque names the region the party stands in before it falls
+;; back on the zone: the street it walks, the hall it crosses.  A
+;; location's own :PLAQUE still wins inside.
+(let* ((m (parse-map *art* :name "test"))
+       (g (new-game m)))
+  (%parse-map-forms m "(region \"Mill Lane\" (0 0))" "test")
+  (check "on a named cell the plaque is the region's" "Mill Lane"
+         (plaque-title g))
+  (teleport-party g 0 1)
+  (check "off it the plaque is the zone's again" (map-title m)
+         (plaque-title g))
+  (teleport-party g 0 0)
+  (check "and back on, the region's" "Mill Lane" (plaque-title g))
+  (enter-location g '("The Adventurers' Guild" :guild
+                      :plaque "The Guild"))
+  (check "a location's :plaque wins over the region" "The Guild"
+         (plaque-title g))
+  (leave-location g)
+  (enter-location g '("Nameless Hut" :hut))
+  (check "a location without :plaque keeps the region's" "Mill Lane"
+         (plaque-title g))
+  (leave-location g))
+
+;; The map footer's place readout: the names give way to the position
+;; and the facing, the zone title before the region.
+(check "the footer reads zone, region, position and facing"
+       "Old Town, Mill Lane  (2,4) NORTH"
+       (map-footer-place "old town" "mill Lane" 2 4 :north 37))
+(check "without region or compass it reads zone and position"
+       "Old Town  (2,4)"
+       (map-footer-place "old town" nil 2 4 nil 37))
+(check "a footer exactly as long as the room keeps both names"
+       "Old Town, Mill Lane  (2,4) NORTH"
+       (map-footer-place "Old Town" "Mill Lane" 2 4 :north 32))
+(check "one character short, the zone title gives way to the region"
+       "Mill Lane  (2,4) NORTH"
+       (map-footer-place "Old Town" "Mill Lane" 2 4 :north 31))
+(check "two long names leave the region beside position and facing"
+       "Fourteen Chars  (29,29) NORTH"
+       (map-footer-place "The Lower City" "Fourteen Chars" 29 29 :north 37))
+(check "a region too long by itself is cut, not the position"
+       "The Long  (29,29) NORTH"
+       (map-footer-place "The Lower City" "The Long Gallery" 29 29 :north 23))
+(check "without a region the zone title is cut"
+       "The Lower  (29,29)"
+       (map-footer-place "The Lower City" nil 29 29 nil 18))
+(check "with no room for a name the position and facing stand alone"
+       "(29,29) NORTH"
+       (map-footer-place "The Lower City" "Mill Lane" 29 29 :north 15))
+(check "only a room below position and facing cuts into them"
+       "(29,29)"
+       (map-footer-place "The Lower City" nil 29 29 :north 7))
+(check "no room at all draws nothing"
+       ""
+       (map-footer-place "The Lower City" nil 29 29 :north 0))
+
 ;; The creation walk's pick pages window at +BOOK-PAGE-SIZE+: the
 ;; eight startable classes of the fullest race stand on the page
 ;; whole — prompt and rows are all those pages carry — and the digit
@@ -7880,6 +7977,23 @@ height" d)
   (check-true "it speaks the position"
               (find-if (lambda (s) (search "You stand at (0,0)" s))
                        (funcall msgs))))
+
+;; ... and the region the party stands in, where the map names one.
+(let* ((m (parse-map *art* :name "test"))
+       (mage (%combat-mage))
+       (g (new-game m :party (list mage)))
+       (msgs (watch-messages g)))
+  (cast-spell g mage 'test-eye)
+  (check "the scry names the zone alone off any region"
+         '("You stand at (0,0) in test, facing North.")
+         (remove-if-not (lambda (s) (search "You stand at" s))
+                        (funcall msgs)))
+  (%parse-map-forms m "(region \"Mill Lane\" (0 0))" "test")
+  (cast-spell g mage 'test-eye)
+  (check "the scry names the region before the zone"
+         "You stand at (0,0), Mill Lane, in test, facing North."
+         (first (last (remove-if-not (lambda (s) (search "You stand at" s))
+                                     (funcall msgs))))))
 
 ;; The damage family: per-level, group, all, slay.
 (define-monster "test bat"
@@ -10249,6 +10363,21 @@ height" d)
 (frobnicate 1)
 " s))
 (check-error "unknown map form rejected" (load-map-file "tests/tmp.map"))
+
+;; a REGION form is story layer like the rest: read from the map file,
+;; and read again when the art comes from the map cache
+(with-open-file (s "tests/tmp.map" :direction :output :if-exists :supersede)
+  (write-string "+-+-+
+|@  |
++-+-+
+
+(zone :title \"the yard\")
+(region \"Mill Lane\" (0 0 1 0))
+" s))
+(check "a region read from a map file" "Mill Lane"
+       (map-region-at (load-map-file "tests/tmp.map") 1 0))
+(check "and from its cached reload" '(("Mill Lane" (0 0 1 0)))
+       (dungeon-map-regions (load-map-file "tests/tmp.map")))
 (delete-file "tests/tmp.map")
 
 ;; The committed fixture world carries its story layer: the keep is a

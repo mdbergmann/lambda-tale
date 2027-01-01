@@ -1,7 +1,8 @@
 # 2. Playing
 
 Both front-ends draw the Bard's Tale split screen: the first-person
-view with the location plaque under it on the left, the scrolling
+view with the plaque under it on the left — it names the house the
+party is in, the street it walks, or the zone — the scrolling
 message log on the right with a slim strip of active-effect icons
 below it, and the numbered party roster at the bottom.  The text
 carries the game: the view column takes about two fifths of the
@@ -110,8 +111,10 @@ every door is a house front (a zone with a house table, see
 kept for the party and the places found.  A legend beside it lists
 the special places the party has found — shops, taverns and the
 like, each marker also drawn on its cell; plain houses are scenery
-and carry none — and a footer shows the zone, position and game
-clock.  The page shows the map whole while it can do so legibly and
+and carry none — and a footer shows the zone, the street or hall the
+party stands in where the map names it, the position and the game
+clock; where the line runs short, the street or hall stands without
+the zone.  The page shows the map whole while it can do so legibly and
 scrolls it when it cannot, opening centered on the party.
 
 ### Combat

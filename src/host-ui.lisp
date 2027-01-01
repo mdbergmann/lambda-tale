@@ -206,7 +206,9 @@ engine has no default world; the game names its starting map."
                        (format t "  ~C ~A~%" (first e)
                                (title-case (fourth e))))
                      (terpri)))
-                 (format t "~A  ~A~%" (map-title (game-map game))
+                 (format t "~A~@[, ~A~]  ~A~%" (map-title (game-map game))
+                         (map-region-at (game-map game)
+                                        (game-x game) (game-y game))
                          (time-of-day-line game))
                  (format t "Map ~D,~D..~D,~D of ~Dx~D~@[ [full]~]   ~
                             [m]/[Esc] back  [f] full  [q] quit~%"
@@ -298,7 +300,8 @@ engine has no default world; the game names its starting map."
                (%clear-screen)
                ;; the header is the host's plaque: the place the party
                ;; stands in — a location's own :PLAQUE name while
-               ;; inside one, else the zone (see PLAQUE-TITLE)
+               ;; inside one, else the region it walks, else the zone
+               ;; (see PLAQUE-TITLE)
                (format t "=== Lambda's Tale ===  ~A (~Dx~D)~%~%"
                        (plaque-title game)
                        (dungeon-map-width (game-map game))

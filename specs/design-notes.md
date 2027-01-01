@@ -284,6 +284,24 @@ there.  A tune thins out from its last voice — never from its first:
 an accompaniment playing on without its melody sounds like a fault,
 a melody alone sounds like a choice.
 
+## Regions are names, not rules
+
+A city's streets have names, and the party should be able to read the
+one it walks.  `(region NAME SPAN...)` gives a map that and no more:
+a name over a set of cells, looked up by `MAP-REGION-AT`.
+
+- **Spans, not cells.**  A 30x30 town has some 360 street cells; as
+  cell lists that is 360 conses to read on every load, as rectangles
+  a street is two or three.  The lookup walks the span list: a few
+  dozen comparisons a frame.
+- **The plaque, not the log.**  The name shows where the zone's would:
+  on the plaque under the view, which repaints alone when a step
+  changes it, and on the map footer.  A log line per street entered
+  would bury what the log is for.
+- **Nothing reads it.**  Encounters, darkness and houses stay the
+  zone's business.  A region that wants to *do* something is a cell
+  special on the cells that do it.
+
 ## Milestones
 
 The engine grew in milestones: M0 the map model, movement, automap

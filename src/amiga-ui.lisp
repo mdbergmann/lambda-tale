@@ -301,6 +301,26 @@ interior via FIT-TITLE (src/view.lisp), measured with the rastport's
 real font."
   (fit-title name (lambda (s) (amiga.gfx:text-length rp s)) (- w 2)))
 
+(defun %chrome-plaque (rp game l)
+  "The location plaque under the view: a black block with a white
+border and PLAQUE-TITLE centered in it.  The block is two pixels
+taller than a text line so the glyphs sit clear of both border rows.
+It paints over its own pixels, so a plaque that only changes its name
+— the party stepping from one region into another — repaints alone."
+  (let ((bx (ui-layout-bx l))
+        (w (ui-layout-fp-w l))
+        (py (ui-layout-plaque-y l))
+        (pb (ui-layout-plaque-b l)))
+    (amiga.gfx:set-a-pen rp 0)
+    (amiga.gfx:rect-fill rp (1- bx) py (+ bx w) pb)
+    (amiga.gfx:set-a-pen rp 1)
+    (%chrome-rect rp (1- bx) py (+ bx w) pb)
+    (let* ((name (%plaque-name rp (title-case (plaque-title game)) w))
+           (tw (amiga.gfx:text-length rp name)))
+      (amiga.gfx:move-to rp (+ bx (max 0 (floor (- w tw) 2)))
+                         (+ py 2 (ui-layout-base l)))
+      (amiga.gfx:gfx-text rp name))))
+
 (defun %chrome-frames (rp game l)
   "The picture frame + drop shadow around the view, the location
 plaque under it, and the white message page shell (the page ends a
@@ -309,7 +329,6 @@ small gap above the effect strip — see %AMIGA-DRAW-BAND)."
          (by (ui-layout-by l))
          (w (ui-layout-fp-w l))
          (h (ui-layout-fp-h l))
-         (py (ui-layout-plaque-y l))
          (pb (ui-layout-plaque-b l))    ; plaque bottom
          (pg (ui-layout-page-b l))      ; log page bottom
          (lx (ui-layout-log-x l))
@@ -326,18 +345,8 @@ small gap above the effect strip — see %AMIGA-DRAW-BAND)."
     ;; white picture frame around the view
     (amiga.gfx:set-a-pen rp 1)
     (%chrome-rect rp (1- bx) (1- by) (+ bx w) (+ by h))
-    ;; location plaque: black block, white border, centered map name;
-    ;; the block is two pixels taller than a text line so the glyphs
-    ;; sit clear of both border rows
-    (amiga.gfx:set-a-pen rp 0)
-    (amiga.gfx:rect-fill rp (1- bx) py (+ bx w) pb)
-    (amiga.gfx:set-a-pen rp 1)
-    (%chrome-rect rp (1- bx) py (+ bx w) pb)
-    (let ((name (%plaque-name rp (title-case (plaque-title game)) w)))
-      (let ((tw (amiga.gfx:text-length rp name)))
-        (amiga.gfx:move-to rp (+ bx (max 0 (floor (- w tw) 2)))
-                           (+ py 2 (ui-layout-base l)))
-        (amiga.gfx:gfx-text rp name)))
+    ;; the location plaque under the view
+    (%chrome-plaque rp game l)
     ;; message page: white sheet with a black outline and shadow
     (amiga.gfx:set-a-pen rp 0)
     (amiga.gfx:rect-fill rp (+ (- lx 4) 2) (+ by 1) (+ r 2) (+ pg 2))
@@ -1997,8 +2006,9 @@ scrollbar down its right edge: TOP is the scroll offset in cells (u/d
 move it — see %MAP-SCROLL), and NIL keeps the window centered on the
 party.  The reserved column right of the map carries the legend of
 found locations; the two-line footer carries what the play page has
-no room for: the zone title, the party position — plus the facing
-while a compass burns — and the game clock (keys are on the help
+no room for: the zone title — with the region the party stands in,
+where the map names one — the party position, plus the facing
+while a compass burns, and the game clock (keys are on the help
 page).  Every glyph on the page — cells, legend and footer — is the
 microfont's compact small face, so the map reads as one plate instead
 of two type sizes and the bold face's 8px advance never crowds the
@@ -2045,18 +2055,17 @@ legend column."
            (y2 (- (ui-layout-bottom l) lh))        ; lower footer line
            (clock (clock-line game))
            (clock-w (microfont-small-text-width clock))
-           (place (format nil "~A  (~D,~D)~@[ ~A~]"
-                          (title-case (map-title map))
-                          (game-x game) (game-y game)
-                          (when (compass-active-p game)
-                            (dir-keyword (game-facing game)))))
            (place-max (max 0 (floor (- right bx clock-w
                                        +microfont-small-advance+)
-                                    +microfont-small-advance+))))
-      (%put-microfont-small-text rp (if (> (length place) place-max)
-                                        (subseq place 0 place-max)
-                                        place)
-                                 bx y1)
+                                    +microfont-small-advance+)))
+           (place (map-footer-place
+                   (map-title map)
+                   (map-region-at map (game-x game) (game-y game))
+                   (game-x game) (game-y game)
+                   (when (compass-active-p game)
+                     (dir-keyword (game-facing game)))
+                   place-max)))
+      (%put-microfont-small-text rp place bx y1)
       (%put-microfont-small-text rp clock (- right clock-w) y1)
       (%put-microfont-small-text rp (format nil "~Dx~D map~@[  FULL~]"
                                             mw mh full)
@@ -2368,6 +2377,8 @@ combat round owns the keys."
          (zone-dirty nil)   ; party traveled: the chrome needs a repaint
          (plaque-dirty nil) ; entered/left a location: the plaque's
                             ; name changed hands (see PLAQUE-TITLE)
+         (plaque-shown nil) ; the PLAQUE-TITLE the last frame saw — a
+                            ; step into another region changes it
          (pal-brightness nil) ; the LIGHT-BRIGHTNESS the pack pens were
                             ; last loaded at, or NIL before any load
                             ; (see APPLY-PALETTE)
@@ -2815,6 +2826,16 @@ combat round owns the keys."
                           (when plaque-dirty
                             (setf plaque-dirty nil)
                             (%chrome-frames rp game l))
+                          ;; a step out of one region into another
+                          ;; (a street, a hall — see PLAQUE-TITLE)
+                          ;; renames the plaque as well, and needs no
+                          ;; more than the plaque itself repainted —
+                          ;; on the pages that show it
+                          (let ((title (plaque-title game)))
+                            (unless (equal title plaque-shown)
+                              (setf plaque-shown title)
+                              (unless (member mode '(:map :help))
+                                (%chrome-plaque rp game l))))
                           ;; re-tint the sky/ground for the hour: an
                           ;; action may have turned the day-band without
                           ;; a zone change, and it costs two SET-RGB4.

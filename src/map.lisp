@@ -90,6 +90,9 @@
                       ;   dark, or NIL to use ENCOUNTERS at all hours
   night-encounter-chance ; (ZONE :NIGHT-ENCOUNTER-CHANCE P), or NIL to
                       ;   use ENCOUNTER-CHANCE at all hours
+  regions             ; ((NAME (X0 Y0 X1 Y1)...) ...) from the REGION
+                      ;   forms, in file order — the named parts of
+                      ;   the zone (see MAP-REGION-AT)
   houses              ; (ZONE :HOUSES ((TITLE ARG...) ...)) — what a
                       ;   door with nothing behind it opens into, one
                       ;   entry per wall style (see %EXPAND-HOUSES in
@@ -364,12 +367,59 @@ string title" path entry))
         (error "~A: zone :houses entry ~S: the args after the title ~
 must be a keyword plist (:facade FILE :image FILE ...)" path entry)))))
 
+;;; Regions: the named parts of a zone — a city's streets and squares,
+;;; a dungeon's halls.  (region NAME SPAN...) names the cells its spans
+;;; cover; a span is one cell (X Y) or a rectangle (X0 Y0 X1 Y1), both
+;;; corners inside.  A region is nothing but a name: the front-ends
+;;; show the one the party stands in where they would show the zone's
+;;; (PLAQUE-TITLE, the map footer), and no rule of the game reads it.
+
+(defun %apply-region-form (map form path)
+  (destructuring-bind (&optional (name nil name-p) &rest spans) (rest form)
+    (unless (and name-p (stringp name) (plusp (length name)))
+      (error "~A: region name ~S must be a non-empty string" path name))
+    (when (assoc name (dungeon-map-regions map) :test #'string=)
+      (error "~A: region ~S is declared twice (give one form all its ~
+spans)" path name))
+    (unless spans
+      (error "~A: region ~S names no cells (expected spans (x y) or ~
+(x0 y0 x1 y1))" path name))
+    (let ((w (dungeon-map-width map))
+          (h (dungeon-map-height map))
+          (rects '()))
+      (dolist (span spans)
+        (unless (and (listp span)
+                     (member (list-length span) '(2 4))
+                     (every #'integerp span))
+          (error "~A: region ~S: span ~S must be a cell (x y) or a ~
+rectangle (x0 y0 x1 y1)" path name span))
+        (destructuring-bind (x0 y0 &optional (x1 x0) (y1 y0)) span
+          (unless (and (<= 0 x0 x1) (< x1 w) (<= 0 y0 y1) (< y1 h))
+            (error "~A: region ~S: span ~S must lie inside the ~Dx~D ~
+map, its first corner up and left of its second" path name span w h))
+          (push (list x0 y0 x1 y1) rects)))
+      (setf (dungeon-map-regions map)
+            (append (dungeon-map-regions map)
+                    (list (cons name (nreverse rects))))))))
+
+(defun map-region-at (map x y)
+  "The name of the region cell (X,Y) of MAP belongs to, or NIL — most
+cells of most maps belong to none.  Where two regions overlap, the
+one declared first in the map file has the cell."
+  (dolist (region (dungeon-map-regions map))
+    (dolist (r (rest region))
+      (when (and (<= (first r) x (third r))
+                 (<= (second r) y (fourth r)))
+        (return-from map-region-at (first region))))))
+
 (defun %apply-map-form (map form path)
   (unless (and (consp form) (symbolp (first form)))
-    (error "~A: invalid map form ~S (expected (zone ...) or ~
-            (special (x y) op...))"
+    (error "~A: invalid map form ~S (expected (zone ...), ~
+            (special (x y) op...) or (region name span...))"
            path form))
-  (cond ((string-equal (symbol-name (first form)) "SPECIAL")
+  (cond ((string-equal (symbol-name (first form)) "REGION")
+         (%apply-region-form map form path))
+        ((string-equal (symbol-name (first form)) "SPECIAL")
          (destructuring-bind ((x y) &rest ops) (rest form)
            (unless (and (integerp x) (< -1 x (dungeon-map-width map))
                         (integerp y) (< -1 y (dungeon-map-height map)))
@@ -443,8 +493,8 @@ positive integer (game-minutes per idle wandering roll) or NIL (no ~
 idle encounters here)" path idle-encounter-minutes))
              (setf (dungeon-map-idle-encounter-minutes map)
                    idle-encounter-minutes))))
-        (t (error "~A: unknown map form ~S (expected (zone ...) or ~
-                   (special (x y) op...))"
+        (t (error "~A: unknown map form ~S (expected (zone ...), ~
+                   (special (x y) op...) or (region name span...))"
                   path (first form)))))
 
 (defun zone-pen-colors (map band)
@@ -561,6 +611,11 @@ the map, read with *READ-EVAL* bound to NIL and never evaluated:
                              the global *IDLE-ENCOUNTER-MINUTES* rules
                              (see MAYBE-IDLE-ENCOUNTER)
     (special (X Y) OP...)    attach a special to cell (X,Y)
+    (region NAME SPAN...)    name a part of the zone — a street, a
+                             square, a hall: each SPAN is a cell (X Y)
+                             or a rectangle (X0 Y0 X1 Y1), and the
+                             front-ends show NAME while the party
+                             stands on one (see MAP-REGION-AT)
 The forms section starts at the first line beginning with '(' or ';'
 \(no valid art line starts with either).  The :wrap and :start-facing
 keyword arguments below are overridden by a ZONE form in the file.

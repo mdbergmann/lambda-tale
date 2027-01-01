@@ -332,8 +332,10 @@ casts."
               (say game "~A carries nothing that would lift."
                    (hero-name target))))))
     (when (getf effect :scry)
-      (say game "You stand at (~D,~D) in ~A, facing ~A."
-           (game-x game) (game-y game) (map-title (game-map game))
+      (say game "You stand at (~D,~D)~@[, ~A,~] in ~A, facing ~A."
+           (game-x game) (game-y game)
+           (map-region-at (game-map game) (game-x game) (game-y game))
+           (map-title (game-map game))
            (string-capitalize (dir-keyword (game-facing game)))))
     (when (getf effect :disarm-traps)
       (%disarm-traps-ahead game (getf effect :disarm-traps)))

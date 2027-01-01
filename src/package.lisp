@@ -21,6 +21,7 @@
    #:dungeon-map-wrap #:dungeon-map-start-x #:dungeon-map-start-y
    #:dungeon-map-start-facing #:dungeon-map-kind #:dungeon-map-title
    #:dungeon-map-dark #:map-title
+   #:dungeon-map-regions #:map-region-at
    #:dungeon-map-encounters #:dungeon-map-encounter-chance
    #:dungeon-map-night-encounters #:dungeon-map-night-encounter-chance
    #:dungeon-map-idle-encounter-minutes

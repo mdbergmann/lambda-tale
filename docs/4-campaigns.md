@@ -244,7 +244,7 @@ enchantments in one casting.
 | `:heal-party` | dice or `:full` | heals every living hero |
 | `:resurrect` | `t` | the fallen rise at 1 hp |
 | `:cure` | `(AILMENT...)` | lifts exactly the ailments named |
-| `:scry` | `t` | speaks the party's position |
+| `:scry` | `t` | speaks the party's position: the cell, the region it lies in where the map names one, the zone and the facing |
 | `:disarm-traps` | integer | destroys the traps up to N squares ahead, for good |
 | `:teleport` | integer | a fold in space: the cast menu asks a heading and a count up to N; a wrapping zone folds around the seam, a plain map's edge refuses and the spell is spent |
 | `:teleport` | `t` | flight to a **named destination** the campaign registered; a digit picks one |

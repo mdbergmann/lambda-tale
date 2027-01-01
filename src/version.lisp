@@ -19,13 +19,13 @@
 ;;; The engine's version
 
 (defconstant +engine-version-major+ 0)
-(defconstant +engine-version-minor+ 56)
+(defconstant +engine-version-minor+ 57)
 (defconstant +engine-version-patch+ 0)
 
 (defparameter *engine-name* "Lambda's Tale"
   "Display name of the engine itself.")
 
-(defparameter *engine-version-date* "28.12.2026"
+(defparameter *engine-version-date* "01.01.2027"
   "Date of this engine version, DD.MM.YYYY.")
 
 (defun engine-version ()

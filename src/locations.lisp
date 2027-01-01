@@ -81,10 +81,35 @@ the menu did not have."
   "What the view plaque under the first-person view says: the current
 location's :PLAQUE arg while the party stands inside one that names
 it — a short form of the title, cut to fit the plaque's width where
-the title itself would not — else the zone's own MAP-TITLE."
+the title itself would not — else the name of the region the party
+stands in (MAP-REGION-AT: the street it walks, the hall it crosses),
+else the zone's own MAP-TITLE."
   (let ((loc (game-location game)))
     (or (and loc (location-arg loc :plaque))
+        (map-region-at (game-map game) (game-x game) (game-y game))
         (map-title (game-map game)))))
+
+(defun map-footer-place (title region x y facing max-length)
+  "The map page's place readout in at most MAX-LENGTH characters:
+\"Title, Region  (X,Y) FACING\".  REGION and FACING may be NIL.  The
+position and the facing are what the player reads the line for, so the
+names give way first: the zone TITLE is dropped where a REGION is
+there to name the place, and what still does not fit is cut off the
+end of the name.  Only a MAX-LENGTH too short for position and facing
+alone cuts into those."
+  (let* ((tail (format nil "(~D,~D)~@[ ~A~]" x y facing))
+         ;; the name's share: what the tail and its two blanks leave
+         (room (max 0 (- max-length (length tail) 2)))
+         (name (format nil "~A~@[, ~A~]"
+                       (title-case title)
+                       (and region (title-case region)))))
+    (when (and region (> (length name) room))
+      (setf name (title-case region)))
+    (when (> (length name) room)
+      (setf name (string-right-trim " ," (subseq name 0 room))))
+    (if (plusp (length name))
+        (format nil "~A  ~A" name tail)
+        (subseq tail 0 (max 0 (min (length tail) max-length))))))
 
 (defun %closed-bands (location)
   "LOCATION's :CLOSED day-bands as a list — the arg accepts one band
