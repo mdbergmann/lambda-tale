@@ -83,10 +83,13 @@ location's :PLAQUE arg while the party stands inside one that names
 it — a short form of the title, cut to fit the plaque's width where
 the title itself would not — else the name of the region the party
 stands in (MAP-REGION-AT: the street it walks, the hall it crosses),
-else the zone's own MAP-TITLE."
+else, inside a location, the region before its door (the plaque keeps
+the name it had outside: a house on a named street is not a step out
+of that street), else the zone's own MAP-TITLE."
   (let ((loc (game-location game)))
     (or (and loc (location-arg loc :plaque))
         (map-region-at (game-map game) (game-x game) (game-y game))
+        (and loc (%location-doorstep-region game loc))
         (map-title (game-map game)))))
 
 (defun map-footer-place (title region x y facing max-length)
@@ -293,6 +296,30 @@ is walled all round but for its one door."
             (return nil)
             (setf found d))))))
 
+(defun %location-exit-dir (game loc)
+  "The side of the party's cell LOC is left by, or NIL when it has no
+way out of its own: back through the door the party stepped in by
+(LOC's ENTRY-DIR), else the cell's lone passable side
+(%LONE-EXIT-DIR)."
+  (let ((entry (location-entry-dir loc)))
+    (if entry
+        (dir-opposite entry)
+        (%lone-exit-dir game))))
+
+(defun %location-doorstep-region (game loc)
+  "The name of the region before LOC's door — the cell LEAVE-LOCATION
+would put the party on — or NIL: no way out of its own, a way out that
+does not open, or a doorstep no region names."
+  (let ((map (game-map game))
+        (out (%location-exit-dir game loc)))
+    (when (and out
+               (wall-passable-p (cell-wall map (game-x game) (game-y game)
+                                           out)))
+      (multiple-value-bind (nx ny)
+          (neighbor map (game-x game) (game-y game) out)
+        (when nx
+          (map-region-at map nx ny))))))
+
 (defun leave-location (game)
   "Leave the current location.  When the party stepped in through a
 door (the location's ENTRY-DIR), it steps back out onto the cell it
@@ -311,10 +338,7 @@ and leaves the party where it stands otherwise.  Emits
     (when loc
       (setf (game-location game) nil)
       ;; as quiet as entering — the view coming back says it all
-      (let* ((entry (location-entry-dir loc))
-             (out (if entry
-                      (dir-opposite entry)
-                      (%lone-exit-dir game))))
+      (let ((out (%location-exit-dir game loc)))
         (when out
           (%step-out game out out t)))
       (emit game :leave-location loc))
@@ -779,8 +803,9 @@ raising first, then every condition they treat, then the wounds with
 whatever is left.  A raising comes with one hit point and no more; each
 cure is bought whole or not at all — a purse short of the poison's price
 skips the poison and spends on what it can reach — and the remaining
-gold buys wounds one at a time.  Returns T and emits :COIN and
-:TEMPLE-HEAL when anything was bought; otherwise returns (VALUES NIL
+gold buys wounds one at a time.  Returns T and emits :COIN and then
+:TEMPLE-HEAL when anything was bought (in that order — the sound cues
+ride on it, see ATTACH-SOUNDS); otherwise returns (VALUES NIL
 REASON) — :HALE when there is nothing the matter with HERO that these
 priests could mend (said aloud), :POOR when PAYER's purse does not
 reach the cheapest thing they could do (quiet: the temple menu shows

@@ -417,7 +417,7 @@ the same table from map data.  The running game is `tale:*game*`.
 | `:coin` | AMOUNT | gold changed hands: a purchase, a sale, a temple, a fount, a pooled purse, the bank's counter |
 | `:drink` | HERO | at the tavern |
 | `:deposit`, `:withdraw` | HERO AMOUNT | gold into the bank's vault, and back out |
-| `:temple-heal`, `:energy-restored` | HERO | |
+| `:temple-heal`, `:energy-restored` | HERO | a temple's priests worked on the hero (right after the `:coin` that paid them); a fount refilled them |
 | `:item-passed` | FROM TO NAME | |
 | `:item-discarded`, `:item-used` | HERO NAME | |
 | `:spell-cast`, `:song-sung` | HERO NAME | |

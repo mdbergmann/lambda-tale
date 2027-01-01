@@ -182,7 +182,8 @@ not a well-formed one-octave 8SVX."
     song       ; a bard strikes up a song
     level      ; a hero rises a level
     coin       ; gold changes hands (buy, sell)
-    drink)     ; a tavern drink
+    drink      ; a tavern drink
+    heal)      ; a temple's priests work on a hero
   "The engine's sound-cue vocabulary, in no particular order.  The
 names are the pack contract: a zone's :SFX directory holds NAME.8svx
 for each cue it wants audible.")
@@ -228,6 +229,10 @@ next to the message log.  Returns GAME."
     (cue :level-up 'level)
     (cue :coin 'coin)
     (cue :drink 'drink)
+    ;; a temple takes its gold and heals in one breath — :COIN first,
+    ;; :TEMPLE-HEAL after it (TEMPLE-HEAL) — so where a new cue cuts
+    ;; the one still sounding, this is the one of the two that is heard
+    (cue :temple-heal 'heal)
     (on-event game :combat-end
               (lambda (g result)
                 (declare (ignore g))

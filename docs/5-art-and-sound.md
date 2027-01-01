@@ -310,7 +310,8 @@ ships them.  The vocabulary covers the moments the game already
 announces —
 
 `hit`, `slay`, `miss`, `hurt`, `death`, `combat`, `victory`,
-`defeat`, `door`, `blocked`, `cast`, `song`, `level`, `coin`, `drink`
+`defeat`, `door`, `blocked`, `cast`, `song`, `level`, `coin`, `drink`,
+`heal`
 
 — and a pack is a directory of IFF **8SVX** samples named after them
 (`hit.8svx`, `door.8svx`, …), declared per zone in the map right
@@ -325,7 +326,10 @@ the pack does ship serves as its probe, and the directory resolves
 beside the map file first, then relative to the game directory.  On the Amiga the samples
 are uploaded to chip RAM once and one `audio.device` channel plays
 them, a new cue cutting the one still sounding; travel swaps sound
-packs exactly like tile packs.  `read-8svx` and `write-8svx`
+packs exactly like tile packs.  A temple takes its gold and heals in
+the same instant — `coin`, then `heal` — so a pack that ships `heal`
+is heard healing there, and one that does not is heard counting the
+gold.  `read-8svx` and `write-8svx`
 round-trip the format, uncompressed and Fibonacci-delta, so asset
 generators need no second toolchain.
 

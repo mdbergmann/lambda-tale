@@ -7197,6 +7197,93 @@ height" d)
          (plaque-title g))
   (leave-location g))
 
+;; Inside a location that hangs no plaque the plaque keeps the name it
+;; had outside: a house stands ON its street, though its own cell is no
+;; part of the region.  The doorstep is the cell leaving puts the party
+;; on — back through the door it came in by, or the cell's lone door
+;; when it arrived without a step.
+(with-open-file (s "tests/tmp-plaque.map" :direction :output
+                   :if-exists :supersede)
+  (write-string "+-+-+-+
+|@D D |
++-+-+-+
+
+(zone :title \"Old Town\" :start-facing :east)
+(region \"Mill Lane\" (0 0))
+(special (1 0) (location \"Nameless Hut\" :hut))
+" s))
+(let* ((m (load-map-file "tests/tmp-plaque.map"))
+       (g (new-game m)))
+  (check "on the street the plaque is the street's" "Mill Lane"
+         (plaque-title g))
+  (check "the hut's door opens" :door (move-party g))
+  (check "inside, the party stands on a cell no region names" nil
+         (map-region-at m (game-x g) (game-y g)))
+  (check "yet the plaque keeps the street's name" "Mill Lane"
+         (plaque-title g))
+  (leave-location g)
+  (check "and outside again it still reads the street" "Mill Lane"
+         (plaque-title g))
+  ;; through the back door, from a cell no region names: the doorstep
+  ;; is the unnamed cell, and the plaque is the zone's
+  (teleport-party g 2 0)
+  (setf (game-facing g) +west+)
+  (check "the back door opens too" :door (move-party g))
+  (check "entered from an unnamed cell, the plaque is the zone's"
+         (map-title m) (plaque-title g))
+  (leave-location g)
+  (check "leaving by the back door lands on the unnamed cell" '(2 0)
+         (list (game-x g) (game-y g)))
+  ;; a plaque of the location's own still wins over the street's
+  (teleport-party g 0 0)
+  (setf (game-facing g) +east+)
+  (setf (cell-special m 1 0)
+        '((location "The Adventurers' Guild" :guild :plaque "The Guild")))
+  (move-party g)
+  (check "a location's own :plaque wins over the street before its door"
+         "The Guild" (plaque-title g))
+  (leave-location g)
+  ;; two doors and no step in: no way out of its own, so no doorstep
+  (teleport-party g 0 0)
+  (setf (cell-special m 1 0) '((location "Nameless Hut" :hut)))
+  (teleport-party g 1 0)
+  (check-true "a teleport walks into the hut without a step"
+              (and (game-location g)
+                   (null (location-entry-dir (game-location g)))))
+  (check "two doors and no step in: the plaque is the zone's"
+         (map-title m) (plaque-title g))
+  (leave-location g))
+(delete-file "tests/tmp-plaque.map")
+(when (probe-file "tests/tmp-plaque.mapc")
+  (delete-file "tests/tmp-plaque.mapc"))
+
+;; ... and a location entered without a step on a cell with one door —
+;; a game that wakes inside its guild — reads the street that door
+;; opens on.
+(with-open-file (s "tests/tmp-plaque.map" :direction :output
+                   :if-exists :supersede)
+  (write-string "+-+-+
+|@D |
++-+-+
+
+(zone :title \"Old Town\")
+(region \"Gate Row\" (1 0))
+(special (0 0) (location \"Lone Door Shrine\" :shrine))
+" s))
+(let* ((m (load-map-file "tests/tmp-plaque.map"))
+       (g (new-game m)))
+  (enter-location g '("Lone Door Shrine" :shrine))
+  (check "entered without a step" nil
+         (location-entry-dir (game-location g)))
+  (check "a lone door's street names the plaque inside" "Gate Row"
+         (plaque-title g))
+  (leave-location g)
+  (check "and that is the cell leaving lands on" '(1 0)
+         (list (game-x g) (game-y g))))
+(delete-file "tests/tmp-plaque.map")
+(when (probe-file "tests/tmp-plaque.mapc")
+  (delete-file "tests/tmp-plaque.mapc"))
+
 ;; The map footer's place readout: the names give way to the position
 ;; and the facing, the zone title before the region.
 (check "the footer reads zone, region, position and facing"
@@ -16272,6 +16359,43 @@ yielding the cues played so far, oldest first."
     (check "cast, song, drink and defeat map; fleeing stays silent"
            '(cast song drink defeat) (funcall cues))))
 
+;; A temple's healing cues HEAL, after the COIN that paid for it — the
+;; order is the contract: a new cue cuts the one still sounding, so the
+;; later of the two is the one a single channel lets be heard.  A visit
+;; that buys nothing is silent.
+(let* ((m (parse-map *art* :name "test"))
+       (a (%combat-hero "Ava"))            ; 8 max hp
+       (b (%combat-hero "Bo"))
+       (g (attach-sounds (new-game m :party (list a b)))))
+  (setf (hero-gold a) 100
+        (hero-gold b) 2)                   ; short of even one wound
+  (damage-hero g a 5)
+  (enter-location g '("The Test Chapel" :temple :price 3 :raise 40))
+  (with-cues (cues)
+    (check "a purse too short buys no healing" '(nil :poor)
+           (multiple-value-list (temple-heal g a b)))
+    (check "... and cues nothing" '() (funcall cues)))
+  (with-cues (cues)
+    (check-true "the priests mend Ava" (temple-heal g a a))
+    (check "a healing cues coin, then heal" '(coin heal) (funcall cues)))
+  (with-cues (cues)
+    (check "a hale hero is turned away" '(nil :hale)
+           (multiple-value-list (temple-heal g a a)))
+    (check "... without a cue" '() (funcall cues)))
+  (with-cues (cues)
+    (damage-hero g b 100)                  ; the death cry is not the point
+    (temple-heal g b a)                    ; raised out of Ava's purse
+    (check "a raising cues coin and heal like any healing"
+           '(death coin heal) (funcall cues))
+    (check-true "and Bo stands again" (hero-alive-p b)))
+  ;; the event alone is enough: the cue hangs on :TEMPLE-HEAL, not on
+  ;; the temple's code
+  (with-cues (cues)
+    (emit g :temple-heal a)
+    (emit g :energy-restored a)            ; the fount has no cue
+    (check "temple-heal maps to heal; the fount stays silent"
+           '(heal) (funcall cues))))
+
 ;; The zone form carries the sound pack like the tile pack.
 (let ((path "tests/tmp-sfx.map"))
   (with-open-file (s path :direction :output :if-exists :supersede)
@@ -16336,7 +16460,9 @@ yielding the cues played so far, oldest first."
          "tmp-sfx/" (zone-sfx-dir g)))
 
 ;; The vocabulary itself is engine API — a pack generator iterates it.
-(check "the cue vocabulary" 15 (length *sound-names*))
+(check "the cue vocabulary" 16 (length *sound-names*))
+(check "the cue vocabulary has no name twice" 16
+       (length (remove-duplicates *sound-names*)))
 
 ;;; ---------------------------------------------------------------------
 ;;; Summary
