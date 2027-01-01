@@ -5620,14 +5620,75 @@ height" d)
 (let* ((m (parse-map *art* :name "test"))
        (grunt (%combat-hero))
        (bard (with-rng () (make-hero "Mel" :t-bard)))
-       (g (new-game m :party (list grunt bard))))
+       (g (new-game m :party (list bard grunt))))
   (start-combat g '(("test rat" 1)))
-  ;; the grunt slays the rat (d20=11 hits, 1d6=3) while the bard sings
+  ;; the bard sings first, then the grunt slays the rat (d20=11 hits,
+  ;; 1d6=3) — the song is struck up while there is still a fight
   (check "a sung round wins" :victory
          (with-rng (10 2)
-           (combat-round g (list :attack '(:sing test-march)))))
+           (combat-round g (list '(:sing test-march) :attack))))
   (check "the combat tune was spent" 0 (hero-tunes bard))
   (check-true "the march outlives the fight" (current-song g)))
+
+;; The last foe's fall ends the heroes' half of the round.  Ann slays
+;; the only rat; every order behind hers was given against an enemy
+;; that is no longer there and stays unspent — Bo does not swing at the
+;; air (nor is told the enemy is out of reach), the mage keeps the
+;; spell points, the bard the tune, and the raving Cy does not turn on
+;; a friend in a fight already won.  The scripted RNG holds exactly
+;; Ann's two rolls and fails on a third: nobody rolls after the kill.
+(let* ((m (parse-map *art* :name "test"))
+       (ann (%combat-hero "Ann"))
+       (bo (%combat-hero "Bo"))
+       (mage (%combat-mage))
+       (bard (with-rng () (make-hero "Mel" :t-bard)))
+       (cy (%combat-hero "Cy"))
+       (party (list ann bo mage bard cy))
+       (g (new-game m :party party))
+       (msgs (watch-messages g))
+       (hp (mapcar #'hero-hp party))
+       (sp (hero-sp mage))
+       (tunes (hero-tunes bard)))
+  (afflict-hero g cy :insanity)
+  (start-combat g '(("test rat" 1)))    ; 3 hp, ac 10
+  (check "the kill wins the round" :victory
+         (let* ((rolls (list 10 2))     ; d20=11 hits, 1d6=3 slays
+                (*rng* (lambda (n)
+                         (if rolls
+                             (mod (pop rolls) n)
+                             (error "rolled ~D after the kill" n)))))
+           (combat-round g (list :attack :attack '(:cast test-shield)
+                                 '(:sing test-march) :attack))))
+  (check "the round reads: the kill, then the spoils - nothing between"
+         '("-- Round 1 --"
+           "Ann SLAYS the test rat for 3 points!"
+           "Victory!  Each hero wins 10 experience and 6 gold.")
+         (member "-- Round 1 --" (funcall msgs) :test #'equal))
+  (check "the unspent spell kept its points" sp (hero-sp mage))
+  (check "and raised no shield" nil (game-effects g))
+  (check "the unspent song kept its tune" tunes (hero-tunes bard))
+  (check "and nothing plays" nil (current-song g))
+  (check "the madness struck nobody after the fight" hp
+         (mapcar #'hero-hp party)))
+
+;; ... but only the LAST foe's: with a second rat standing, the next
+;; hero's blow re-aims at the survivor and the round goes on.
+(let* ((m (parse-map *art* :name "test"))
+       (ann (%combat-hero "Ann"))
+       (bo (%combat-hero "Bo"))
+       (g (new-game m :party (list ann bo)))
+       (msgs (watch-messages g)))
+  (start-combat g '(("test rat" 2)))
+  ;; Ann: d20=11, 1d6=3 slays the first; Bo: d20=11, 1d6=2 wounds the
+  ;; second; the survivor picks Ann (0) and misses (d20=1)
+  (check "one kill of two leaves the fight on" :ongoing
+         (with-rng (10 2 10 1 0 0) (combat-round g)))
+  (check "the second hero struck the survivor"
+         '("-- Round 1 --"
+           "Ann SLAYS the test rat for 3 points!"
+           "Bo HITS the test rat for 2 damage (1 hp left)."
+           "The test rat misses Ann.")
+         (member "-- Round 1 --" (funcall msgs) :test #'equal)))
 
 ;; The sing menu: pick the singer, then the song (the CAST-VIEW pattern).
 (let* ((m (parse-map *art* :name "test"))

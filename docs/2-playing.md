@@ -201,8 +201,11 @@ again.  Then the **round-orders page** asks one hero at a time, and
 when the last has picked it turns into the **review** under *Is this
 OK?*.  Then the round runs: heroes strike first, then every surviving
 monster swings at a random front-rank hero or shoots from where it
-stands.  Each round opens with a `-- Round N --` line, and its
-transcript plays out one message at a time on a fresh page.
+stands.  When the last foe falls the fight is over there and then: the
+heroes who had not yet acted keep their orders unspent — nobody swings
+at the air, and no spell point or tune goes on a dead enemy.  Each
+round opens with a `-- Round N --` line, and its transcript plays out
+one message at a time on a fresh page.
 
 **Ranks and reach.**  The first three living members in marching
 order are the front ranks: the heroes monsters can hit in melee, and

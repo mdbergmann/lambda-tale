@@ -773,7 +773,10 @@ monster — front-rank heroes in melee once a group has closed, anyone
 whose missile carries that far by bow or thrown weapon
 \(HERO-STRIKE-FUNCTION); an :attack with neither is out of reach and
 wastes the action (the orders page refuses it up front, but a scripted
-round may still ask).  Then the monsters that have closed strike back,
+round may still ask).  The heroes act in party order, and the fall of
+the last monster ends their half at once: whoever had not yet acted
+keeps the order unspent — no swing, no spell points, no tune.  Then the
+monsters that have closed strike back,
 and the ones still walking come a step nearer (%CLOSE-IN).  The round
 costs one clock tick.  Returns :victory, :defeat or :ongoing."
   (let ((combat (game-combat game)))
@@ -799,6 +802,13 @@ costs one clock tick.  Returns :victory, :defeat or :ongoing."
                            (not (hero-ailment-p (car p) :insanity)))
                   (push (car p) d)))))
       (dolist (p pairs)
+        ;; the last foe's fall ends the heroes' half on the spot: the
+        ;; orders still waiting were given against an enemy that is no
+        ;; longer there, and nobody swings at the air, spends a spell
+        ;; or a tune on it — or, raving, turns on a friend — once the
+        ;; fight is won
+        (when (null (alive-monsters combat))
+          (return))
         (let ((a (if (hero-ailment-p (car p) :insanity) :insane (cdr p))))
           (cond ((eq a :insane)
                  (%insane-strike game (car p)))
