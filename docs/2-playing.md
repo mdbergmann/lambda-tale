@@ -212,7 +212,9 @@ order are the front ranks: the heroes monsters can hit in melee, and
 the only ones who can trade melee blows back.  A hero behind them
 attacks only with a missile — an equipped bow and arrows, or a thrown
 weapon — and the orders page drops the attack row for a hero with
-nothing in range.
+nothing in range.  The transcript tells the two apart: a blow is the
+hero's own (`Rhea SLAYS the rat`), a shot is the missile's (`Rhea's
+arrow SLAYS the rat`).
 
 **Distance.**  The enemy stands at a distance in feet, ten feet to a
 dungeon square.  A group at ten feet is toe to toe with the front

@@ -159,6 +159,7 @@ taken up a second time.
 | `:price` | 0 | shop price; the shop buys back at half.  Refused on a quest piece. |
 | `:damage` | | attack dice — a weapon's, or the arrows' when shot from a bow |
 | `:reach` | | feet the item carries as a missile; a weapon given one is a **thrown** weapon that shoots from any rank with no bow.  Omitted, the missile goes unmeasured and always reaches. |
+| `:shot` | `"arrow"` for a strung pair, `"throw"` for a thrown weapon | the transcript's word for the missile in flight, a singular noun: `"bolt"`, `"axe"`, `"star"`.  Goes on arrows, on a bow (which speaks for arrows that name none) or on a thrown weapon. |
 | `:ac` | 0 | armor-class bonus while equipped |
 | `:classes` | | the classes that may use it; `nil` means any |
 | `:two-handed` | | weapons only: will not go on beside a shield, nor a shield beside it; the pages mark it `(2H)` |
@@ -174,7 +175,10 @@ taken up a second time.
 each kind but `:misc`; every worn piece's AC counts, and combat uses
 the equipped gear.  A hero behind the front ranks attacks only with a
 missile: an equipped bow *and* arrows (the arrows carry the dice, the
-shot aims by DEX instead of STR), or a thrown weapon.  Items a hero's
+shot aims by DEX instead of STR), or a thrown weapon.  The combat
+transcript credits a shot to the missile — `Rhea's arrow SLAYS the
+rat` — where a blow is the hero's own, `Rhea SLAYS the rat`; `:shot`
+supplies the word.  Items a hero's
 class cannot use still pass freely between heroes and still sell in
 shops, marked unfit.
 

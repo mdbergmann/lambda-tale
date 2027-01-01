@@ -164,6 +164,7 @@
    #:equip-item #:unequip-item #:equipped-of-kind
    #:toggle-equip #:equipped-instance-p
    #:hero-attack-dice #:hero-missile-dice #:hero-missile-reach
+   #:hero-missile-name #:item-type-shot
    #:hero-effective-ac
    ;; the pack page ('i' on the character sheet — equip, 'p' to hand
    ;; an item to another party member, 't' to throw one away)

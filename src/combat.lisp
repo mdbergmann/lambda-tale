@@ -489,30 +489,33 @@ a spell's or an arrow's worth shows even when it ends the fight."
           (say game "~A SLAYS the ~A for ~D points!"
                attacker-name (monster-type-name type) dmg)))))
 
-(defun %hero-strike (game hero monster to-hit-bonus dice damage-bonus)
+(defun %hero-strike (game hero monster to-hit-bonus dice damage-bonus
+                     &optional (striker (hero-name hero)))
   "One strike — melee blow and arrow shot share the resolution.
 Active effects weigh in: :FOES-AC makes the monster easier to hit,
 :DAMAGE-BONUS strengthens the hit.  A class with :CRIT-CHANCE (the
 hunter's art) may fell the monster outright on a hit — the chance
 grows one point per hero level, and the hunter's eye guides blow and
-arrow alike."
+arrow alike.  STRIKER is who the transcript says did it, hit or miss:
+the hero by name for a blow, the hero's missile for a shot (see
+%HERO-SHOOT)."
   (let ((type (monster-kind monster)))
     (if (%attack-hits-p (+ (hero-level hero) to-hit-bonus)
                         (+ (monster-type-ac type) (effects-foes-ac game)))
         (let ((crit (hero-class-property (hero-class hero) :crit-chance)))
           (if (and crit (< (roll 100) (+ crit (hero-level hero))))
               (progn
-                (say game "~A strikes a vital spot!" (hero-name hero))
-                (%strike-monster game (hero-name hero) monster
+                (say game "~A strikes a vital spot!" striker)
+                (%strike-monster game striker monster
                                  (monster-hp monster)))
-              (%strike-monster game (hero-name hero) monster
+              (%strike-monster game striker monster
                                (max 1 (+ (roll-dice dice)
                                          damage-bonus
                                          (effects-damage-bonus game))))))
         (progn
           (emit game :miss hero monster)
           (say game "~A misses the ~A."
-               (hero-name hero) (monster-type-name type))))))
+               striker (monster-type-name type))))))
 
 (defun %hero-attack (game hero monster)
   "One melee strike: STR guides the arm and weighs into the damage."
@@ -522,9 +525,13 @@ arrow alike."
 (defun %hero-shoot (game hero monster)
   "One arrow over the front ranks' heads: DEX aims the shot (the
 archer's stat), the equipped arrows alone carry the damage — no STR
-behind a bowstring."
+behind a bowstring.  The transcript credits the missile, not the arm:
+\"Rhea's arrow SLAYS the rat\" — so the log tells a shot from a blow,
+and a back-rank kill explains itself (HERO-MISSILE-NAME has the word)."
   (%hero-strike game hero monster (stat-bonus (hero-dex hero))
-                (hero-missile-dice hero) 0))
+                (hero-missile-dice hero) 0
+                (format nil "~A's ~A"
+                        (hero-name hero) (hero-missile-name hero))))
 
 (defun %insane-strike (game hero)
   "An insane hero's round: the madness spends it on a companion instead

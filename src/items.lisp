@@ -53,6 +53,9 @@ and every equipped item's :AC bonus counts.")
                       ; A weapon with a reach is a thrown weapon and
                       ; needs no bow.  NIL leaves it unmeasured — a
                       ; missile that always carries (see MONSTERS-IN-REACH)
+  shot                ; the transcript's word for one of these in flight —
+                      ; "arrow", "axe", "star".  NIL takes the engine's
+                      ; own word (see HERO-MISSILE-NAME)
   (ac 0)              ; armor bonus: subtracted from descending AC
   classes             ; hero classes allowed to use it; NIL = anyone
   two-handed          ; T: the weapon fills both hands — no shield beside it
@@ -75,9 +78,9 @@ and every equipped item's :AC bonus counts.")
 
 (defvar *item-types* (make-hash-table :test 'eq))
 
-(defun define-item (name &key title (kind :misc) (price 0) damage reach (ac 0)
-                              classes two-handed use consumed quest tireless
-                              image description notes)
+(defun define-item (name &key title (kind :misc) (price 0) damage reach shot
+                              (ac 0) classes two-handed use consumed quest
+                              tireless image description notes)
   "Register item type NAME (a symbol).  Campaign data calls this.
 TITLE defaults to the capitalized name (SHORT-SWORD -> \"Short Sword\").
 :TWO-HANDED (weapons only) makes the weapon fill both hands: it will
@@ -91,6 +94,13 @@ of a quiver of arrows, the throw of a hurled axe.  A :WEAPON given one
 is a thrown weapon: it shoots from any rank with no bow beside it (see
 HERO-MISSILE-DICE).  Omit it and the missile goes unmeasured, carrying
 to whatever the fight puts in front of it.
+:SHOT is the transcript's word for the missile in flight, a singular
+noun — \"arrow\", \"axe\", \"star\": a shot reads \"Rhea's arrow SLAYS the
+rat\" where a blow reads \"Rhea SLAYS the rat\", so the log tells the
+bowstring from the sword arm.  It goes on the arrows, on the bow that
+stands in for them, or on a thrown weapon (one with a :REACH); omit it
+and the engine says \"arrow\" for a strung pair and \"throw\" for a
+thrown weapon (see HERO-MISSILE-NAME).
 :DESCRIPTION is a player-facing string — the pack page's item card
 \('i') shows it under the item's facts.
 :NOTES is a designer-facing string (canon powers awaiting their
@@ -160,12 +170,22 @@ story and carrying a sword, nor be able to sell the way forward."
   (when (and reach (not (member kind '(:weapon :bow :arrow))))
     (error "define-item ~S: :reach is a missile trait (kind is ~S)"
            name kind))
+  (when shot
+    (unless (and (stringp shot) (plusp (length shot)))
+      (error "define-item ~S: :shot must be a word for the transcript ~
+              (got ~S)" name shot))
+    (unless (member kind '(:weapon :bow :arrow))
+      (error "define-item ~S: :shot is a missile trait (kind is ~S)"
+             name kind))
+    (when (and (eq kind :weapon) (not reach))
+      (error "define-item ~S: :shot names a thrown weapon's flight -- ~
+              a weapon without a :reach is never thrown" name)))
   (setf (gethash name *item-types*)
         (%make-item-type
          :name name
          :title (or title
                     (string-capitalize (substitute #\Space #\- (string name))))
-         :kind kind :price price :damage damage :reach reach
+         :kind kind :price price :damage damage :reach reach :shot shot
          :ac ac :classes classes
          :two-handed two-handed :use use :consumed consumed :quest quest
          :tireless tireless :image image
@@ -458,6 +478,17 @@ carries the dice, the bow may stand in when the arrows name none."
 weapon's throw — or NIL when the hero has no missile, or the campaign
 measured none (which carries however far the fight asks)."
   (%missile-property hero #'item-type-reach))
+
+(defun hero-missile-name (hero)
+  "The transcript's word for HERO's missile in flight — what the combat
+log calls a shot (\"Rhea's arrow SLAYS the rat\") — or NIL when the hero
+has nothing to shoot (no HERO-MISSILE-DICE).  The shot's own :SHOT word
+comes first, then its launcher's, as with the dice and the reach; where
+the campaign named neither, the engine says \"arrow\" for a strung pair
+and \"throw\" for a thrown weapon."
+  (when (hero-missile-dice hero)
+    (or (%missile-property hero #'item-type-shot)
+        (if (cdr (%missile-pair hero)) "arrow" "throw"))))
 
 (defun hero-effective-ac (hero &optional game)
   "HERO's armor class in play: descending AC minus the DEX gift (a

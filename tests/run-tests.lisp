@@ -4558,6 +4558,49 @@ height" d)
   (equip-item g h 'test-bow)            ; no dice anywhere in the pair
   (check "a dice-less pair shoots nothing" nil (hero-missile-dice h)))
 
+;; HERO-MISSILE-NAME is the transcript's word for the shot: the arrows'
+;; own :SHOT, else the bow's, else the engine's "arrow" — and nothing at
+;; all for a hero with nothing to shoot.
+(define-item 'test-bolts :kind :arrow :damage "1d4" :shot "bolt")
+(define-item 'test-crossbow :kind :bow :shot "quarrel")
+
+(let* ((m (parse-map *art* :name "test"))
+       (h (%combat-hero))
+       (g (new-game m :party (list h))))
+  (check "no missile, no word for it" nil (hero-missile-name h))
+  (dolist (name '(test-bow test-arrows test-blunts test-bolts test-crossbow))
+    (give-item g h name))
+  (equip-item g h 'test-bow)
+  (check "a bow without arrows has no shot to name" nil
+         (hero-missile-name h))
+  (equip-item g h 'test-arrows)
+  (check "an unnamed strung pair shoots an arrow" "arrow"
+         (hero-missile-name h))
+  (equip-item g h 'test-blunts)         ; no dice anywhere in the pair
+  (check "a dice-less pair names nothing" nil (hero-missile-name h))
+  (equip-item g h 'test-arrows)
+  (equip-item g h 'test-crossbow)       ; same kind: replaces the bow
+  (check "the bow's word stands in for unnamed arrows" "quarrel"
+         (hero-missile-name h))
+  (equip-item g h 'test-bolts)
+  (check "the arrows' own word outranks the bow's" "bolt"
+         (hero-missile-name h))
+  (unequip-item g h 'test-crossbow)
+  (check "named arrows without a bow still shoot nothing" nil
+         (hero-missile-name h)))
+
+;; :SHOT is a missile trait and a word: other kinds refuse it, a weapon
+;; wants the :REACH that makes it thrown, and an empty string or a
+;; symbol is no word for the transcript.
+(check-error "define-item rejects :shot off a missile kind"
+  (define-item 't-loud-potion :kind :misc :shot "splash"))
+(check-error "define-item rejects :shot on a weapon nobody throws"
+  (define-item 't-named-sword :kind :weapon :damage "1d6" :shot "sword"))
+(check-error "define-item rejects an empty :shot"
+  (define-item 't-mute-arrows :kind :arrow :damage "1d4" :shot ""))
+(check-error "define-item rejects a :shot that is no string"
+  (define-item 't-symbol-arrows :kind :arrow :damage "1d4" :shot 'arrow))
+
 ;; The reach rule in the round: a bare back-rank :attack is out of
 ;; reach and wastes the action; strung, the same hero shoots over the
 ;; front ranks' heads — DEX aims the shot and the arrows alone carry
@@ -4589,9 +4632,43 @@ height" d)
   (setf (hero-str d) 4 (hero-dex d) 16)
   (check "the strung back rank shoots the round home" :victory
          (with-rng (5 3) (combat-round g '(:defend :defend :defend))))
+  ;; the transcript credits the missile, not the arm — a back-rank kill
+  ;; explains itself
   (check-true "the arrow slays in the transcript"
-              (find-if (lambda (s) (search "D SLAYS the test rat" s))
-                       (funcall msgs))))
+              (find "D's arrow SLAYS the test rat for 4 points!"
+                    (funcall msgs) :test #'string=))
+  (check "and no line credits the bare arm" nil
+         (find-if (lambda (s) (search "D SLAYS" s)) (funcall msgs))))
+
+;; Every line of a shot names the missile: the miss, the hit that
+;; leaves the foe standing, and (above) the kill.  The rat is given 10
+;; hp so two rounds of arrows do not end the fight.
+(let* ((m (parse-map *art* :name "test"))
+       (heroes (list (%combat-hero "A") (%combat-hero "B")
+                     (%combat-hero "C") (%combat-hero "D")))
+       (d (fourth heroes))
+       (g (new-game m :party heroes))
+       (msgs (watch-messages g)))
+  (start-combat g '(("test rat" 1)))
+  (setf (monster-hp (first (combat-monsters (game-combat g)))) 10)
+  (give-item g d 'test-bow)
+  (give-item g d 'test-arrows)
+  (equip-item g d 'test-bow)
+  (equip-item g d 'test-arrows)
+  (setf (hero-dex d) 16)
+  ;; d20=1 (+1 level +3 DEX = 5) falls short of ac 10; the rat's own
+  ;; d20=1 at A's defence misses too
+  (check "a wide arrow leaves the fight on" :ongoing
+         (with-rng (0 0 0) (combat-round g '(:defend :defend :defend))))
+  (check-true "the miss names the arrow"
+              (find "D's arrow misses the test rat."
+                    (funcall msgs) :test #'string=))
+  ;; d20=6 hits through the DEX bonus, 1d4=2 leaves 8 of the 10 hp
+  (check "an arrow that wounds leaves the fight on" :ongoing
+         (with-rng (5 1 0 0) (combat-round g '(:defend :defend :defend))))
+  (check-true "the hit names the arrow"
+              (find "D's arrow HITS the test rat for 2 damage (8 hp left)."
+                    (funcall msgs) :test #'string=)))
 
 ;; The orders page polices reach up front: A for a bare back-rank
 ;; hero says so and keeps asking; strung, the same hero's A records.
@@ -4778,7 +4855,60 @@ height" d)
   (equip-item g d 'test-longbow)
   (equip-item g d 'test-flight)
   (check "a strung pair wins over the throw" "1d4" (hero-missile-dice d))
-  (check "reach follows the shot in hand" 30 (hero-missile-reach d)))
+  (check "reach follows the shot in hand" 30 (hero-missile-reach d))
+  (check "and so does the transcript's word" "arrow" (hero-missile-name d)))
+
+;; A throw is no arrow: the transcript says "throw" for a thrown weapon
+;; the campaign left unnamed and the weapon's own :SHOT word where it
+;; gave one.
+(define-item 'test-star :kind :weapon :damage "1d6" :reach 40 :shot "star")
+
+(let* ((m (parse-map *art* :name "test"))
+       (heroes (list (%combat-hero "A") (%combat-hero "B")
+                     (%combat-hero "C") (%combat-hero "D")))
+       (d (fourth heroes))
+       (g (new-game m :party heroes))
+       (msgs (watch-messages g)))
+  (give-item g d 'test-shuriken)
+  (give-item g d 'test-star)
+  (equip-item g d 'test-shuriken)
+  (check "an unnamed thrown weapon is a throw" "throw"
+         (hero-missile-name d))
+  (setf (hero-dex d) 16)
+  (start-combat g '(("test rat" 1 40)))
+  ;; d20=6 hits through the DEX bonus, 1d6=3 slays the 3-hp rat
+  (check "the throw ends the fight from the back rank" :victory
+         (with-rng (5 2) (combat-round g '(:defend :defend :defend))))
+  (check-true "the transcript credits the throw"
+              (find "D's throw SLAYS the test rat for 3 points!"
+                    (funcall msgs) :test #'string=))
+  (equip-item g d 'test-star)           ; same kind: replaces the shuriken
+  (check "a named thrown weapon carries its own word" "star"
+         (hero-missile-name d))
+  (start-combat g '(("test rat" 1 40)))
+  (check "the star ends the next fight" :victory
+         (with-rng (5 2) (combat-round g '(:defend :defend :defend))))
+  (check-true "and the transcript names the star"
+              (find "D's star SLAYS the test rat for 3 points!"
+                    (funcall msgs) :test #'string=)))
+
+;; A thrown weapon in a front-rank hand at melee is swung, not thrown,
+;; and the blow is the hero's own: the plain line, no missile named.
+(let* ((m (parse-map *art* :name "test"))
+       (h (%combat-hero "A"))
+       (g (new-game m :party (list h)))
+       (msgs (watch-messages g)))
+  (give-item g h 'test-star)
+  (equip-item g h 'test-star)
+  (start-combat g '(("test rat" 1)))
+  ;; d20=11 hits ac 10, 1d6=3 slays
+  (check "the swung star ends the fight" :victory
+         (with-rng (10 2) (combat-round g '(:attack))))
+  (check-true "a blow at melee stays the hero's own line"
+              (find "A SLAYS the test rat for 3 points!"
+                    (funcall msgs) :test #'string=))
+  (check "and names no star" nil
+         (find-if (lambda (s) (search "star" s)) (funcall msgs))))
 
 ;; Melee comes first: a front-rank hero with a bow swings at the group
 ;; on top of them rather than shooting over it.
@@ -8798,6 +8928,26 @@ height" d)
               (find-if (lambda (s) (search "vital spot" s))
                        (funcall msgs)))
   (check-true "the bat fell to one blow" (not (game-combat g))))
+;; the hunter's eye guides the arrow as it guides the blow, and the
+;; transcript gives the vital spot to the arrow that found it
+(let* ((m (parse-map *art* :name "test"))
+       (hunter (with-rng (5) (make-hero "Fang" :t-hunter)))
+       (g (progn (setf (hero-dex hunter) 10)
+                 (new-game m :party (list hunter))))
+       (msgs (watch-messages g)))
+  (give-item g hunter 'test-bow)
+  (give-item g hunter 'test-arrows)
+  (equip-item g hunter 'test-bow)
+  (equip-item g hunter 'test-arrows)
+  (start-combat g '(("test bat" 1 30))) ; 4 hp, thirty feet off
+  ;; d20=11 hits; the crit roll 5 beats chance 10+level 1 -> outright
+  (check "the hunter's arrow fells the bat outright" :victory
+         (with-rng (10 5) (combat-round g '(:attack))))
+  (check "the arrow found the vital spot, and the arrow slew"
+         '("Fang's arrow strikes a vital spot!"
+           "Fang's arrow SLAYS the test bat for 4 points!")
+         (remove-if-not (lambda (s) (search "Fang's arrow" s))
+                        (funcall msgs))))
 (let* ((m (parse-map *art* :name "test"))
        (hunter (with-rng (5) (make-hero "Fang" :t-hunter)))
        (g (progn (setf (hero-str hunter) 10)
