@@ -16192,6 +16192,114 @@ again and the party out of the door."
   (check "a door without a location shows no facade"
          nil (facing-location-image-path g)))
 
+;; FACING-LOCATION-OP is the place behind the door straight ahead.
+(let* ((m (parse-map *art*))
+       (g (new-game m)))
+  (setf (cell-special m 1 1) '((location "The Cooper's" :house)))
+  (setf (game-x g) 1 (game-y g) 0 (game-facing g) +south+)
+  (check "facing a door, the location behind it"
+         '("The Cooper's" :house) (facing-location-op g))
+  (setf (game-facing g) +north+)
+  (check "facing a plain wall, none" nil (facing-location-op g))
+  (setf (game-facing g) +east+)
+  (check "facing open street, none" nil (facing-location-op g))
+  (setf (cell-special m 1 1) '((message "nobody home")))
+  (setf (game-facing g) +south+)
+  (check "a door with no location behind it, none" nil
+         (facing-location-op g)))
+
+;;; ---------------------------------------------------------------------
+;;; A :SIGN hangs over the door: the plaque reads it while the party
+;;; faces that door from the street — and only then.
+
+(let* ((m (parse-map *art* :name "test"))
+       (g (new-game m)))
+  (%parse-map-forms m "(region \"Mill Lane\" (0 0 1 0))" "test")
+  (setf (cell-special m 1 1)
+        '((location "The Cooper's House" :house :sign "The Cooper's")))
+  (setf (game-x g) 1 (game-y g) 0 (game-facing g) +south+)
+  (check "facing a signed door, the plaque reads the sign"
+         "The Cooper's" (plaque-title g))
+  (setf (game-facing g) +north+)
+  (check "turned to the wall, the plaque is the street's again"
+         "Mill Lane" (plaque-title g))
+  (setf (game-facing g) +east+)
+  (check "looking down the street, the street's" "Mill Lane"
+         (plaque-title g))
+  (setf (game-facing g) +west+)
+  (check "and up it" "Mill Lane" (plaque-title g))
+  ;; the sign is read at the door, not from a cell away
+  (setf (game-x g) 0 (game-y g) 0 (game-facing g) +east+)
+  (check "a cell off the door the sign is not read" "Mill Lane"
+         (plaque-title g))
+  ;; off any region the zone's title gives way to the sign the same way
+  (setf (dungeon-map-regions m) nil)
+  (setf (game-x g) 1 (game-y g) 0 (game-facing g) +north+)
+  (check "on an unnamed cell the plaque is the zone's" (map-title m)
+         (plaque-title g))
+  (setf (game-facing g) +south+)
+  (check "and the sign wins over the zone too" "The Cooper's"
+         (plaque-title g))
+  (%parse-map-forms m "(region \"Mill Lane\" (0 0 1 0))" "test")
+  ;; the sign hangs outside: through the door the plaque keeps the
+  ;; street's name, and a :plaque of the location's own still wins
+  (check "the signed door opens" :door (move-party g))
+  (check-true "the party stands inside" (game-location g))
+  (check "inside, the plaque keeps the street's name" "Mill Lane"
+         (plaque-title g))
+  (leave-location g)
+  (check "back on the doorstep the party faces away from the door"
+         +north+ (game-facing g))
+  (check "so the plaque is the street's" "Mill Lane" (plaque-title g))
+  (setf (cell-special m 1 1)
+        '((location "The Cooper's House" :house :sign "The Cooper's"
+           :plaque "Cooperage")))
+  (setf (game-facing g) +south+)
+  (check "outside, :sign names the door whatever :plaque says"
+         "The Cooper's" (plaque-title g))
+  (move-party g)
+  (check "inside, :plaque names the room whatever :sign says"
+         "Cooperage" (plaque-title g))
+  (leave-location g)
+  ;; a location without a sign leaves the plaque to the street, of
+  ;; whatever kind it is
+  (setf (cell-special m 1 1) '((location "The Cooper's House" :house)))
+  (setf (game-facing g) +south+)
+  (check "an unsigned house leaves the plaque to the street" "Mill Lane"
+         (plaque-title g))
+  (setf (cell-special m 1 1) '((location "Wolfgar's Arms" :shop)))
+  (check "an unsigned shop too" "Mill Lane" (plaque-title g))
+  (setf (cell-special m 1 1)
+        '((location "Wolfgar's Arms" :shop :sign "Wolfgar's")))
+  (check "any kind may hang a sign" "Wolfgar's" (plaque-title g))
+  ;; a location hidden behind a flag is not knowable map data
+  ;; (CELL-LOCATION-OP), and neither is its sign
+  (setf (cell-special m 1 1)
+        '((when-flag :open
+           (location "The Cooper's House" :house :sign "The Cooper's"))))
+  (check "a sign behind a flag test is not read" "Mill Lane"
+         (plaque-title g))
+  ;; pitch darkness hides the door, and the sign with it
+  (setf (cell-special m 1 1)
+        '((location "The Cooper's House" :house :sign "The Cooper's")))
+  (setf (dungeon-map-dark m) t)
+  (check "pitch black: no cell is seen" 0 (game-view-depth g))
+  (check "pitch black: the sign is not read" "Mill Lane" (plaque-title g))
+  (add-effect g "mage flame" :duration 60 :payload '(:light t))
+  (check "with a light it is" "The Cooper's" (plaque-title g))
+  (setf (dungeon-map-dark m) nil)
+  ;; a sign that is not a string is a typo in map data: loud on the
+  ;; street, where it is first read, and at the door
+  (setf (cell-special m 1 1) '((location "The Cooper's House" :house
+                                :sign cooper)))
+  (check-error "a bad :sign is caught when the door is faced"
+    (plaque-title g))
+  (setf (game-facing g) +north+)
+  (check "and only then" "Mill Lane" (plaque-title g))
+  (check-error "a bad :sign is caught at entry"
+    (enter-location g '("The Cooper's House" :house :sign 7)))
+  (check "a refused entry leaves the party outside" nil (game-location g)))
+
 ;;; ---------------------------------------------------------------------
 ;;; The map legend (MAP-LEGEND-ENTRIES)
 
@@ -16220,7 +16328,81 @@ again and the party out of the door."
   (setf (cell-special m 0 0) '((location "The Temple" :temple)))
   (check "legend: kinds other than :house are always places"
          '((#\1 0 0 "The Temple") (#\2 2 1 "Wolfgar's Arms"))
-         (map-legend-entries m nil :full t)))
+         (map-legend-entries m nil :full t))
+  ;; a house that hangs a :sign is a place too: the street can name
+  ;; it, so the map marks it — under its title, not its sign
+  (setf (cell-special m 1 1)
+        '((location "The Cooper's House" :house :sign "The Cooper's"
+           :image "gfx/house-0.iff")))
+  (check "legend: a signed house is listed once found"
+         '((#\1 1 1 "The Cooper's House") (#\2 2 1 "Wolfgar's Arms"))
+         (map-legend-entries m k))
+  (check "legend: and in full mode, in map order"
+         '((#\1 0 0 "The Temple") (#\2 1 1 "The Cooper's House")
+           (#\3 2 1 "Wolfgar's Arms"))
+         (map-legend-entries m nil :full t))
+  (let ((fresh (make-map-knowledge m)))
+    (know-cell fresh 2 1)
+    (check "legend: a signed house not yet found stays off"
+           '((#\1 2 1 "Wolfgar's Arms"))
+           (map-legend-entries m fresh))))
+
+;; Houses by rule leave a sign where the map hung it: the house table
+;; lends a named house its pictures and nothing else.
+;; So a row of anonymous fronts holds one the party can pick out by
+;; turning to it — same wall, same picture, its own name on the plaque
+;; and, once faced, its own marker on the map.
+(with-open-file (s "tests/tmp-sign.map" :direction :output
+                   :if-exists :supersede)
+  (write-string "+-+-+
+| | |
++D+D+
+|@  |
++-+-+
+
+(zone :kind :city :title \"Rowton\" :start-facing :north
+      :houses ((\"A Plain House\" :facade \"gfx/front.iff\"
+                :image \"gfx/room.iff\")))
+(region \"Mill Lane\" (0 1 1 1))
+(special (1 0)
+  (location \"The Cooper's House\" :house :sign \"The Cooper's\"))
+" s))
+(let* ((m (load-map-file "tests/tmp-sign.map"))
+       (g (new-game m)))
+  (check "a signed house borrows its block's pictures and keeps its sign"
+         '("The Cooper's House" :house :sign "The Cooper's"
+           :facade "gfx/front.iff" :image "gfx/room.iff")
+         (cell-location-op m 1 0))
+  (check "its neighbour is the table's house, unsigned"
+         '("A Plain House" :house :facade "gfx/front.iff"
+           :image "gfx/room.iff")
+         (cell-location-op m 0 0))
+  (check "before the plain door the plaque reads the street" "Mill Lane"
+         (plaque-title g))
+  (check "nothing is on the map yet" nil
+         (map-legend-entries m (game-knowledge g)))
+  (check "a step along the row" :moved
+         (progn (setf (game-facing g) +east+) (move-party g)))
+  (check "walking past, the plaque still reads the street" "Mill Lane"
+         (plaque-title g))
+  (check "and the map holds nothing" nil
+         (map-legend-entries m (game-knowledge g)))
+  (setf (game-facing g) +north+)
+  (observe g)
+  (check "turned to the signed door, the plaque reads its sign"
+         "The Cooper's" (plaque-title g))
+  (check-true "the front is the row's own"
+              (let ((p (facing-location-image-path g)))
+                (and p (search "gfx/front.iff" p) t)))
+  (check "and the map marks the house, by its title"
+         '((#\1 1 0 "The Cooper's House"))
+         (map-legend-entries m (game-knowledge g)))
+  (check "the plain houses stay off the map however many are seen"
+         '("The Cooper's House")
+         (mapcar #'fourth (map-legend-entries m nil :full t))))
+(delete-file "tests/tmp-sign.map")
+(when (probe-file "tests/tmp-sign.mapc")
+  (delete-file "tests/tmp-sign.mapc"))
 
 ;; A place is found from the street too: standing right before it,
 ;; facing it, is enough (see OBSERVE) — entering is not required.

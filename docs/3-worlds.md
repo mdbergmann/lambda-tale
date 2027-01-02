@@ -265,7 +265,7 @@ location's facade in the view column.
 | `:energy` | `:price N` (default 3) | refills a living caster's spell points at N gold apiece; singers refill at the tavern |
 | `:bank` | `:interest N` (default 0) | keeps a hero's gold on deposit and pays N in the hundred for every whole day it sits there, compounded day by day and rounded down; the account is the hero's, so every bank in the world shows the same deposit, and the one the party walks into pays the interest owed |
 | `:guild` | `:gold DICE` | characters and parties; a fresh hero signs on with DICE gold (default 0) |
-| `:house`, any other | `:text TEXT` | a plain interior: the title over TEXT — or *There is nothing to do here* without one — and an EXIT row.  `:house` is scenery and carries no marker on the automap; a place that should show on the map (a stable, a watch house) gets a kind of its own. |
+| `:house`, any other | `:text TEXT` | a plain interior: the title over TEXT — or *There is nothing to do here* without one — and an EXIT row.  `:house` is scenery and carries no marker on the automap; a place that should show on the map gets a kind of its own (a stable, a watch house) or hangs a `:sign`. |
 
 Keys every kind takes:
 
@@ -274,6 +274,7 @@ Keys every kind takes:
 | `:image FILE` | the picture shown in the view column while the page is up |
 | `:facade FILE` | the street face shown when the party faces the door from outside; without one the `:image` shows from the street too |
 | `:plaque TEXT` | a short name for the plaque under the view while the party stands inside; without one the plaque keeps the name it had outside — the region before the door, or the zone's title |
+| `:sign TEXT` | a short name that hangs over the door: the plaque reads it while the party stands before the door facing it, in place of the street's name, and nowhere else — see *A sign over the door* |
 | `:music FILE` or `(FILE...)` | a tune that loops on the Amiga for as long as the party stands inside: one 8SVX per voice, each voice on an audio channel of its own |
 | `:closed BAND` or `(BAND...)` | the day bands the door will not open in: `:morning`, `:noon`, `:afternoon`, `:evening`, `:night` |
 | `:style N` | pins the building's wall-piece variant; the whole walled-in mass this cell belongs to wears that look |
@@ -347,11 +348,31 @@ On the map page such a zone draws its doors as walls: every door
 there is a house front, and the amber is kept for the party and the
 places found.
 
+**A sign over the door.**  A row of house fronts is a row of the same
+front, and a house worth finding among them needs a tell that costs
+no picture.  `:sign` is that tell:
+
+```lisp
+(special (7 12)
+  (location "The Cooper's House" :house :sign "The Cooper's"
+            :text "Staves and hoops, and a man with a story."))
+```
+
+The house wears its block's front like its neighbours.  Walking past,
+the plaque reads the street; turned to the door, it reads *The
+Cooper's*; turned away, the street again.  The sign hangs outside
+only — through the door the plaque is the `:plaque`'s, or keeps the
+street's name — and it is as unseen as the door in pitch darkness.
+Any kind may hang one.  It shares the plaque with the region names, so
+the same fourteen characters fit the lores screen.  A signed `:house`
+also counts as a place on the automap (below).
+
 ## What the automap shows
 
 A location counts as found once its cell is explored or the party has
 stood before it facing the door.  Found locations of every kind but
-`:house` get a marker on the map page and a line in its legend.  The
+`:house` get a marker on the map page and a line in its legend, under
+their title; a `:house` gets one only when it hangs a `:sign`.  The
 automap records every wall the party could see, whatever the machine
 actually drew; the draw-distance knobs in [Tuning and
 tooling](6-tuning-and-tooling.md) never shorten it.

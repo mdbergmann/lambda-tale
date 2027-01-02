@@ -242,6 +242,36 @@ legend markers, drowned in it.  A dungeon declares no table and keeps
 its amber doors: there a door is the automap's only record of where a
 wall can be passed.
 
+## A sign over the door
+
+(Behaviour: [Worlds](../docs/3-worlds.md), "Locations".)
+
+Houses by rule made the ordinary door cheap, and left a game with no
+way to make one door worth trying: a named `:house` wears its block's
+front, so from the street it is one of three hundred, and a player who
+wants what is behind it has to open all of them.  A front of its own
+answers that, but it is a painting per house per wall look, and the
+point of the house table was that a house should cost a line.
+
+So the tell is text, on the one piece of chrome that already names
+places.  `:sign` is read while the party stands before the door facing
+it — `facing-location-op`, the same test that picks the facade and
+marks a place found — and it wins over the region's name for exactly
+that long.  Turning is the search: a street is walked once and its
+doors looked at, none of them opened.
+
+It is its own key and not `:plaque`.  `:plaque` names the room the
+party is in and wins over everything while it is there; a game may
+want the street's name to stay up indoors (a house stands on its
+street) and still hang a sign outside, or the reverse.
+
+A signed house is legended.  The legend left houses off because a
+city block of markers buries the places that matter; a house the
+street can name is one of those places, and a player who found it once
+should not have to find it again.  The marker carries the title, as
+every marker does — the sign is the short form for fourteen
+characters of plaque.
+
 ## A tune in voices
 
 (Behaviour: [Art and sound](../docs/5-art-and-sound.md), "Sound packs".)

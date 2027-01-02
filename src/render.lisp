@@ -210,10 +210,12 @@ found: it stood right before the place, facing it (see OBSERVE).  FULL
 non-NIL lists every location (the omniscient debug map).  Only special
 places are legended: a location of kind :HOUSE is scenery — a city
 block's worth of front doors would bury the shops and taverns under
-markers nobody needs — so houses carry no marker at all.  A campaign
-that wants a place on the map gives it a kind of its own (:SHOP,
-:TAVERN, ...).  Entries come in map order (top to bottom, left to
-right); entries beyond the marker alphabet are dropped."
+markers nobody needs — so a house carries no marker, unless it hangs
+a :SIGN: a house the street can name is a place somebody may want to
+find again.  A campaign that wants a place on the map gives it a kind
+of its own (:SHOP, :TAVERN, ...) or a sign.  Entries come in map
+order (top to bottom, left to right); entries beyond the marker
+alphabet are dropped."
   (let ((cells '()))
     (maphash (lambda (cell ops)
                (declare (ignore ops))
@@ -230,7 +232,8 @@ right); entries beyond the marker alphabet are dropped."
                (y (cdr cell))
                (loc (cell-location-op map x y)))
           (when (and loc
-                     (not (eq (second loc) :house))
+                     (or (not (eq (second loc) :house))
+                         (getf (cddr loc) :sign))
                      (or full
                          (and knowledge
                               (or (cell-explored-p knowledge x y)

@@ -180,7 +180,8 @@
    #:location-title #:location-kind #:location-arg
    #:location-image #:location-image-path
    #:location-music #:location-music-paths
-   #:cell-location-op #:facing-location-image-path
+   #:cell-location-op #:facing-location-op
+   #:facing-location-image-path
    #:shop-stock #:item-price #:item-sell-price #:buy-item #:sell-item
    #:make-shop-view #:shop-view-hero #:shop-view-mode #:shop-view-top
    #:shop-lines #:shop-act

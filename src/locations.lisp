@@ -77,17 +77,32 @@ over TEXT and nothing else, so the sentence may wrap into the room
 the menu did not have."
   (list (location-banner (game-location game)) "" text))
 
+(defun %check-sign (title sign)
+  "SIGN — a location op's :SIGN arg — when it is one a plaque can
+show: NIL for none, else a string.  Anything else is a typo in map
+data and an error naming the location TITLE, as loud on the street,
+where the sign is first read, as at the door."
+  (unless (or (null sign) (stringp sign))
+    (error "location ~S: :sign ~S must be a string" title sign))
+  sign)
+
 (defun plaque-title (game)
   "What the view plaque under the first-person view says: the current
 location's :PLAQUE arg while the party stands inside one that names
 it — a short form of the title, cut to fit the plaque's width where
-the title itself would not — else the name of the region the party
-stands in (MAP-REGION-AT: the street it walks, the hall it crosses),
-else, inside a location, the region before its door (the plaque keeps
-the name it had outside: a house on a named street is not a step out
-of that street), else the zone's own MAP-TITLE."
+the title itself would not — else, on the street, the :SIGN of the
+location whose door the party faces (FACING-LOCATION-OP: the sign
+hangs over the door, so it is read by turning to it and gone again on
+turning away), else the name of the region the party stands in
+\(MAP-REGION-AT: the street it walks, the hall it crosses), else,
+inside a location, the region before its door (the plaque keeps the
+name it had outside: a house on a named street is not a step out of
+that street), else the zone's own MAP-TITLE."
   (let ((loc (game-location game)))
     (or (and loc (location-arg loc :plaque))
+        (and (null loc)
+             (let ((facing (facing-location-op game)))
+               (%check-sign (first facing) (getf (cddr facing) :sign))))
         (map-region-at (game-map game) (game-x game) (game-y game))
         (and loc (%location-doorstep-region game loc))
         (map-title (game-map game)))))
@@ -175,17 +190,12 @@ ONCE or a flag test is not knowable map data."
                (string-equal (symbol-name (first op)) "LOCATION"))
       (return (rest op)))))
 
-(defun facing-location-image-path (game)
-  "The facade the party stands before: when the wall straight ahead is
-a door and the cell beyond holds a LOCATION with a picture, that
-picture's path resolved like LOCATION-IMAGE-PATH — else NIL.  :FACADE
-names the street face and wins over :IMAGE (the picture shown inside,
-see LOCATION-IMAGE-PATH); a location with only an :IMAGE shows that
-from the street too.  The Amiga front-end shows it in the view
-column, so a city street reads as houses with faces, not one long
-grey wall (the Bard's Tale building-front look).  NIL as well in pitch
-darkness (GAME-VIEW-DEPTH 0 — a lightless dungeon): the wall directly
-ahead is as unseen as the rest, and the view column stays black."
+(defun facing-location-op (game)
+  "The (TITLE KIND ARG...) tail of the LOCATION the party stands
+before: the wall straight ahead is a door and the cell beyond holds a
+location (CELL-LOCATION-OP) — else NIL.  NIL as well in pitch darkness
+\(GAME-VIEW-DEPTH 0 — a lightless dungeon): the wall directly ahead is
+as unseen as the rest, and so is whatever hangs on it."
   (let* ((map (game-map game))
          (x (game-x game))
          (y (game-y game))
@@ -194,12 +204,25 @@ ahead is as unseen as the rest, and the view column stays black."
                (eq (cell-wall map x y f) :door))
       (multiple-value-bind (nx ny) (neighbor map x y f)
         (when nx
-          (let* ((loc (cell-location-op map nx ny))
-                 (args (cddr loc))
-                 (image (and loc (or (getf args :facade)
-                                     (getf args :image)))))
-            (when image
-              (%resolve-map-path (dungeon-map-name map) image))))))))
+          (cell-location-op map nx ny))))))
+
+(defun facing-location-image-path (game)
+  "The facade the party stands before: when the wall straight ahead is
+a door and the cell beyond holds a LOCATION with a picture
+\(FACING-LOCATION-OP), that picture's path resolved like
+LOCATION-IMAGE-PATH — else NIL.  :FACADE names the street face and
+wins over :IMAGE (the picture shown inside, see LOCATION-IMAGE-PATH);
+a location with only an :IMAGE shows that from the street too.  The
+Amiga front-end shows it in the view column, so a city street reads
+as houses with faces, not one long grey wall (the Bard's Tale
+building-front look).  NIL as well in pitch darkness: the view column
+stays black."
+  (let* ((loc (facing-location-op game))
+         (args (cddr loc))
+         (image (and loc (or (getf args :facade)
+                             (getf args :image)))))
+    (when image
+      (%resolve-map-path (dungeon-map-name (game-map game)) image))))
 
 (defun %step-out (game out facing advance)
   "Step the party through its cell's OUT side onto the neighbouring
@@ -249,6 +272,7 @@ fires and NIL comes back."
       (let ((plaque (location-arg loc :plaque)))
         (unless (or (null plaque) (stringp plaque))
           (error "location ~S: :plaque ~S must be a string" title plaque)))
+      (%check-sign title (location-arg loc :sign))
       (let ((text (location-arg loc :text)))
         (unless (or (null text) (stringp text))
           (error "location ~S: :text ~S must be a string" title text)))
